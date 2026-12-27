@@ -24,5 +24,9 @@ website:
 
 format:
   html:
-    theme: cosmo
+    theme:
+      light: cosmo
+      dark: [cosmo, dark.scss]
+    respect-user-color-scheme: true
+    syntax-highlighting: a11y
     css: styles.css
