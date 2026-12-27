@@ -1,6 +1,7 @@
 # Quarto output and caches
 /_site/
 /.quarto/
+*_cache/
 
 # Numerous always-ignore extensions
 *.diff

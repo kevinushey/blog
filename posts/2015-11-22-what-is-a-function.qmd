@@ -271,6 +271,7 @@ symbol directly throws an error:
 
 ```{r}
 #| error: true
+#| cache: false
 fm <- formals(stats::rnorm)
 
 # accessing a missing symbol within
@@ -294,6 +295,7 @@ Just to confirm:
 
 ```{r}
 #| error: true
+#| cache: false
 x <- quote(expr = )
 x
 ```
