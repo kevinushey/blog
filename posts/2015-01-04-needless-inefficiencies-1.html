@@ -10,7 +10,7 @@
 <title>Needless Inefficiencies in R – Head and Tail – Notes on Programming</title>
 <link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
 <link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-dark-cc71a54fbfcf24e5.css?v=cc71a54fbfcf24e5" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-dark-97c305aa359d12e1.css?v=97c305aa359d12e1" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
 <link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <link rel="stylesheet" href="../styles.css">
 <meta name="quarto:offset" content="../">
@@ -432,7 +432,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;head&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x796c0074d0&gt;
+&lt;bytecode: 0x7959f114d0&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -456,7 +456,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;tail&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x796c045508&gt;
+&lt;bytecode: 0x7959f51508&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 </div>
@@ -505,9 +505,9 @@ a little bit of <code>Rcpp</code>:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min      lq     mean  median      uq      max neval
-    R 528.080 540.872 712.1466 550.138 635.459 2594.152   100
-  cpp  49.487  54.407 151.8710  61.869  69.290 1100.440   100</code></pre>
+ expr     min       lq     mean  median       uq      max neval
+    R 539.560 543.3935 787.4669 576.665 932.0325 3036.296   100
+  cpp  52.398  56.9080 187.3700  66.502 144.2380 2119.618   100</code></pre>
 </div>
 </div>
 <p>This (somewhat overly simplified) implementation has
@@ -574,10 +574,10 @@ also call</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq     mean   median       uq      max neval
-    R 499.421 535.7470 874.3988 558.9735 587.0380 24198.12   100
-  Cpp  48.052  52.9515 127.7043  57.0720  60.7620   881.09   100
-  len 243.581 259.6735 371.6798 370.8655 385.5025  1220.16   100</code></pre>
+ expr     min       lq       mean   median       uq       max neval
+    R 539.683 546.6120 1011.77955 562.7045 704.2365 28114.602   100
+  Cpp  51.742  53.6075   76.96725  57.8920  64.5750   736.729   100
+  len 258.423 260.8830  389.57052 275.3355 315.1875  1591.497   100</code></pre>
 </div>
 </div>
 <p>Look at that – basically on par with our <code>head_cpp</code>
