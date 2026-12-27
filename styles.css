@@ -35,3 +35,85 @@ div.quarto-post .listing-date {
   color: var(--quarto-text-muted);
   white-space: nowrap;
 }
+
+/* Quarto sizes the navbar's icons at 1rem, 1rem and 26px, and sets the scheme
+   toggle further from its neighbours than they are from each other. */
+.navbar #quarto-search.type-overlay .aa-Autocomplete svg.aa-SubmitIcon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+/* Quarto's fixed width fits its 26px icon, and would leave the smaller one
+   short of the navbar's right edge. */
+.navbar #quarto-search.type-overlay .aa-Autocomplete {
+  width: auto;
+}
+
+/* The offset re-centres the taller box, which otherwise grows upward from the
+   text baseline. */
+.navbar .quarto-color-scheme-toggle .bi::before {
+  width: 1.25rem;
+  height: 1.25rem;
+  background-size: 1.25rem 1.25rem;
+  vertical-align: -0.25rem;
+}
+
+.navbar-collapse .quarto-navbar-tools {
+  margin-left: 0.25rem;
+}
+
+/* Bootstrap's focus ring is a 4px box that stays after a tap. */
+.navbar-toggler:focus {
+  box-shadow: none;
+}
+
+.navbar-toggler:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+/* The collapsed navbar; the width is `collapse-below: sm` in _quarto.yml.
+   Quarto centres the title, stacks the menu one item to a row, and wraps the
+   search button below it. Here the menu is a second row laid out like the
+   expanded navbar, and the first row keeps both buttons. */
+@media (max-width: 575.98px) {
+  /* Lines the title up with the page's text. */
+  #quarto-header > nav {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  /* A basis of zero lets a long title truncate rather than push the buttons
+     onto another row. */
+  .navbar .navbar-brand-container {
+    flex: 1 1 0;
+  }
+
+  /* Keeps the title whole on a 320px screen. */
+  .navbar .navbar-brand {
+    font-size: min(var(--bs-navbar-brand-font-size), 5.6vw);
+  }
+
+  .navbar #quarto-search {
+    margin-right: 0;
+  }
+
+  .navbar .navbar-collapse {
+    order: 1000;
+  }
+
+  /* Not on the closed menu, which Bootstrap hides with `display: none`. */
+  .navbar .navbar-collapse:is(.show, .collapsing) {
+    display: flex;
+  }
+
+  .navbar .navbar-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .navbar .navbar-nav .nav-link {
+    padding-left: var(--bs-navbar-nav-link-padding-x);
+    padding-right: var(--bs-navbar-nav-link-padding-x);
+  }
+}

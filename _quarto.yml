@@ -13,6 +13,7 @@ website:
   site-url: https://kevinushey.github.io/blog
   favicon: favicon.ico
   navbar:
+    collapse-below: sm
     right:
       - text: Archive
         href: archive/index.qmd
