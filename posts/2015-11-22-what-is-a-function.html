@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2015-11-22">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-11-22-what-is-a-function.html">
+<title>What is a Function? – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">What is a Function?</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">November 22, 2015</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>Let’s investigate what, underneath the
+covers, an <code>R</code> function really is, and how
+the components are used when <code>R</code> evaluates
+a function. In doing so, we’ll take a
+number of detours, as understanding how <code>R</code>
+function calls really work requires an
+understanding of some subtle details. By
+the end of this, we’ll be able to simulate
+what <code>R</code> does internally when it evaluates
+a function.</p>
+<section id="the-three-musketeers" class="section level2">
+<h2 class="anchored" data-anchor-id="the-three-musketeers">The Three Musketeers</h2>
+<p>As you might already know from
+<a href="http://adv-r.had.co.nz/Functions.html">adv-r</a>,
+(or, if you’re brave, the
+<strong>Technical Details</strong> section of <code>?&quot;function&quot;</code>),
+functions are <code>R</code> objects made up of three
+components:</p>
+<ol type="1">
+<li><p>A function body,</p>
+</li>
+<li><p>An environment, and</p>
+</li>
+<li><p>A set of formals.</p>
+</li>
+</ol>
+<p>Let’s look at these components individually,
+then see how they’re used together when
+evaluating a function.</p>
+<section id="the-function-body" class="section level3">
+<h3 class="anchored" data-anchor-id="the-function-body">The Function Body</h3>
+<p>The body of a function can be accessed
+with the <code>body()</code> function. Let’s take
+a peek at the body of a simple function:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">fn</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span> <span class="hl-function">print</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">}</span>
+<span class="hl-function">body</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fn</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>{
+    print(x)
+}</code></pre>
+</div>
+</div>
+<p>This is just the unevaluated call verbatim
+as we wrote above. It’s made up <code>R</code>
+language objects, called <code>symbol</code>s and
+<code>call</code>s. It produces a result when
+evaluated within an environment.</p>
+<!-- pryr has been archived on CRAN and no longer builds against current
+     versions of R, so the pryr chunks in this post are not evaluated; their
+     output is what the post originally rendered. -->
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># use &#39;pryr::ast&#39; to print the abstract</span>
+<span class="hl-comment"># syntax tree; ie, the whole structure</span>
+<span class="hl-comment"># of the call object as R sees it.</span>
+<span class="hl-function">do.call</span><span class="hl-punctuation-bracket">(</span><span class="hl-namespace">pryr</span><span class="hl-operator">::</span><span class="hl-variable">ast</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">body</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fn</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>\- ()
+  \- `{
+  \- ()
+    \- `print
+    \- `x </code></pre>
+<p>In other words, pedantically, it’s a call
+to the <code>{</code> primitive function, which
+internally is calling the <code>print</code> function
+with the <code>x</code> symbol as an argument.</p>
+<p>Note that these symbols do not have any
+meaning until they are evaluated, and their
+meanings depend on which environment they
+are evaluated in.</p>
+<p>Pedantically, the above function involves a
+call to the <code>{</code> symbol, which will
+eventually be resolved as <code>base::&quot;{&quot;</code> on
+evaluation, although one could potentially
+override this with their own definition of
+<code>{</code>. Of course, overriding this function is
+definitely not recommended!</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-string">&quot;{&quot;</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-constant-builtin">...</span><span class="hl-punctuation-bracket">)</span> <span class="hl-function">print</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;Hello!&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">{</span><span class="hl-number">1</span> <span class="hl-operator">+</span> <span class="hl-number">2</span><span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;Hello!&quot;</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">rm</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;{&quot;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>You might be surprised to see that almost all
+of the syntactic elements in <code>R</code> actually
+become function calls after parsing!</p>
+<p>But I digress. We understand now that the
+function body is just an unevaluated call.
+Let’s move on to the function environment.</p>
+</section>
+<section id="the-function-environment" class="section level3">
+<h3 class="anchored" data-anchor-id="the-function-environment">The Function Environment</h3>
+<p>The environment associated with a function
+is typically the environment where the
+function was created. This is where symbols
+within the <code>body()</code> of a function that
+aren’t in the function formals will be
+resolved.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># create a function -- its associated env</span>
+<span class="hl-comment"># is the global environment.</span>
+<span class="hl-comment"># it references a (global) symbol &#39;a&#39;.</span>
+<span class="hl-function">foo</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-variable">a</span>
+<span class="hl-function">environment</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">foo</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>&lt;environment: R_GlobalEnv&gt;</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># calling foo() right now fails, as there&#39;s</span>
+<span class="hl-comment"># no &#39;a&#39; in the global environment.</span>
+<span class="hl-function">foo</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-error">
+<pre><code>Error in `foo()`:
+! object &#39;a&#39; not found</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># assign &#39;a&#39; in the global env, then</span>
+<span class="hl-comment"># evaluate the function. all is well!</span>
+<span class="hl-variable">a</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">1</span>
+<span class="hl-function">foo</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 1</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># set the function environment to an empty</span>
+<span class="hl-comment"># env -- &#39;a&#39; will no longer be resolved as</span>
+<span class="hl-comment"># it does not exist in that environment.</span>
+<span class="hl-variable">env</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">new.env</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">parent</span> <span class="hl-operator">=</span> <span class="hl-function">emptyenv</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">environment</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">foo</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">env</span>
+<span class="hl-function">foo</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> </code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-error">
+<pre><code>Error in `foo()`:
+! object &#39;a&#39; not found</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># put &#39;a&#39; in that environment, and now</span>
+<span class="hl-comment"># evaluation will succeed again.</span>
+<span class="hl-variable">env</span><span class="hl-operator">$</span><span class="hl-variable">a</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">1</span>
+<span class="hl-function">foo</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 1</code></pre>
+</div>
+</div>
+<p>Typically, this environment is called the
+<em>enclosing</em> environment – this is where
+‘global’, or ‘non-local’, symbols will be
+resolved. What does it enclose? And how
+exactly do function formals get resolved?</p>
+<p>Every time a function is evaluated, a <em>new</em>
+environment is generated, and any passed
+formal arguments are bound within that
+environment. We’ll call this the local
+evaluation environment, and its parent
+environment is the aforementioned enclosing
+environment. The evaluation environment can
+be accessed by calling <code>environment()</code>
+within the function body. Let’s demonstrate
+this:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">fn</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">a</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">b</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">c</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-comment"># the formals are made available as part</span>
+  <span class="hl-comment"># of the evaluation env. we&#39;ll look at</span>
+  <span class="hl-comment"># this more deeply later.</span>
+  <span class="hl-variable">formals</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">ls</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">environment</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># the parent env -- typically</span>
+  <span class="hl-comment"># where the function was generated.</span>
+  <span class="hl-variable">parent_env</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parent.env</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">environment</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># return all the bits for inspection.</span>
+  <span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">eval</span> <span class="hl-operator">=</span> <span class="hl-function">environment</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-variable-parameter">parent</span> <span class="hl-operator">=</span> <span class="hl-variable">parent_env</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-variable-parameter">formals</span> <span class="hl-operator">=</span> <span class="hl-variable">formals</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># invoke the function twice, just to</span>
+<span class="hl-comment"># demonstrate that each invocation gets</span>
+<span class="hl-comment"># its own local eval env.</span>
+<span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">first</span> <span class="hl-operator">=</span> <span class="hl-function">fn</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">second</span> <span class="hl-operator">=</span> <span class="hl-function">fn</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>$first.eval
+&lt;environment: 0x7a6275b1c0&gt;
+
+$first.parent
+&lt;environment: R_GlobalEnv&gt;
+
+$first.formals
+[1] &quot;a&quot; &quot;b&quot; &quot;c&quot;
+
+$second.eval
+&lt;environment: 0x7a6275d268&gt;
+
+$second.parent
+&lt;environment: R_GlobalEnv&gt;
+
+$second.formals
+[1] &quot;a&quot; &quot;b&quot; &quot;c&quot;</code></pre>
+</div>
+</div>
+<p>Although it is typically bad form to have
+functions depend on global variables, it
+can be useful when functions are defined or
+returned within functions. Let’s illustrate
+with an example.</p>
+<p>The following function <code>make_fn()</code> returns
+a function, whose enclosing environment is
+the local environment created when invoking
+<code>make_fn()</code> itself. Note that this means
+that each function returned by <code>make_fn()</code>
+gets its own copy of symbols generated when
+evaluating the function body:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">make_fn</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-comment"># assign &#39;x&#39; within the local, newly</span>
+  <span class="hl-comment"># generated &lt;make_fn&gt; environment.</span>
+  <span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">1</span>
+  
+  <span class="hl-comment"># create and return a function, whose parent</span>
+  <span class="hl-comment"># env is the &lt;make_fn&gt; environment. that means</span>
+  <span class="hl-comment"># it has a reference to the &#39;x&#39; symbol defined</span>
+  <span class="hl-comment"># before.</span>
+  <span class="hl-keyword">return</span><span class="hl-punctuation-bracket">(</span><span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+    <span class="hl-comment"># use &#39;parent assign&#39; to update &#39;x&#39;.</span>
+    <span class="hl-variable">x</span> <span class="hl-operator">&lt;&lt;-</span> <span class="hl-variable">x</span> <span class="hl-operator">+</span> <span class="hl-number">1</span>
+    <span class="hl-variable">x</span>
+  <span class="hl-punctuation-bracket">}</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># create a couple functions using &#39;make_fn()&#39;.</span>
+<span class="hl-comment"># what do you expect the output of each call to be?</span>
+<span class="hl-variable">fn1</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">make_fn</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">fn2</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">make_fn</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">fn1</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">fn1</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">fn1</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 2 3 4</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">fn2</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 2</code></pre>
+</div>
+</div>
+<p>We now have a few key pieces of
+understanding in how <code>R</code> function
+evaluation works. When evaluating a
+function,</p>
+<ol type="1">
+<li><p>A new, local, environment is generated,
+with its parent environment being the
+enclosing environment of the called
+function,</p>
+</li>
+<li><p>The formals are bound within that local
+environment,</p>
+</li>
+<li><p>The function body is evaluated in that
+local environment.</p>
+</li>
+</ol>
+<p>We have the main pieces, but 2. is a bit
+fuzzy. How exactly are the formals bound
+within that environment? How do default
+arguments work?</p>
+</section>
+<section id="the-function-formals" class="section level3">
+<h3 class="anchored" data-anchor-id="the-function-formals">The Function Formals</h3>
+<p>The formals of a function can be accessed with
+<code>formals()</code>. It is an <code>R</code> object that maps
+argument names to default values (if they exist).</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># print the function to get a synopsis of its</span>
+<span class="hl-comment"># formals + body + enclosure.</span>
+<span class="hl-namespace">stats</span><span class="hl-operator">::</span><span class="hl-variable">rnorm</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>function (n, mean = 0, sd = 1) 
+.Call(C_rnorm, n, mean, sd)
+&lt;bytecode: 0x7a6329a5b8&gt;
+&lt;environment: namespace:stats&gt;</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># get the formals explicitly.</span>
+<span class="hl-function">str</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">formals</span><span class="hl-punctuation-bracket">(</span><span class="hl-namespace">stats</span><span class="hl-operator">::</span><span class="hl-variable">rnorm</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Dotted pair list of 3
+ $ n   : symbol 
+ $ mean: num 0
+ $ sd  : num 1</code></pre>
+</div>
+</div>
+<p>We can see that <code>stats::rnorm()</code> takes three
+arguments: <code>n</code>, <code>mean</code> and <code>sd</code>; and the
+argument <code>mean</code> gets a default of <code>0</code>, while
+<code>sd</code> gets a default of <code>1</code>.</p>
+<p>Note that, since <code>n</code> does not receive a
+default argument, it is assigned the so-called
+‘missing’ symbol. Attempting to evaluate this
+symbol directly throws an error:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">fm</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">formals</span><span class="hl-punctuation-bracket">(</span><span class="hl-namespace">stats</span><span class="hl-operator">::</span><span class="hl-variable">rnorm</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># accessing a missing symbol within</span>
+<span class="hl-comment"># a pairlist is, strangely, okay.</span>
+<span class="hl-variable">fm</span><span class="hl-operator">$</span><span class="hl-variable">n</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code></code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># internally, it&#39;s a symbol with no name</span>
+<span class="hl-comment"># (the so called &#39;R_MissingArg&#39; symbol).</span>
+<span class="hl-function">.Internal</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">inspect</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fm</span><span class="hl-operator">$</span><span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>@105e95570 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># attempting to evaluate it directly</span>
+<span class="hl-comment"># will return an error.</span>
+<span class="hl-variable">n</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">fm</span><span class="hl-operator">$</span><span class="hl-variable">n</span>
+<span class="hl-variable">n</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-error">
+<pre><code>Error:
+! argument &quot;n&quot; is missing, with no default</code></pre>
+</div>
+</div>
+<p>In case you’re curious, you can create the
+so-called missing symbol with the call
+<code>quote(expr = )</code>. (Looks, weird, I know.)
+Just to confirm:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">quote</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">expr</span> <span class="hl-operator">=</span> <span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">x</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-error">
+<pre><code>Error:
+! argument &quot;x&quot; is missing, with no default</code></pre>
+</div>
+</div>
+<p>Knowing what we already do about how
+function evaluation works, we just need
+to figure out how the formals are ‘inserted’
+into the local function environment.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">foo</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">a</span> <span class="hl-operator">=</span> <span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">b</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-comment"># demonstrate that &#39;a&#39; and &#39;b&#39; exist</span>
+  <span class="hl-comment"># in the function&#39;s local environment</span>
+  <span class="hl-function">print</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">ls</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">environment</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># access and return those symbols</span>
+  <span class="hl-variable">e</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">environment</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">e</span><span class="hl-operator">$</span><span class="hl-variable">a</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">e</span><span class="hl-operator">$</span><span class="hl-variable">b</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># set &#39;b&#39;: works as expected</span>
+<span class="hl-function">foo</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">2</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;a&quot; &quot;b&quot;</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 1 2</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># leave &#39;b&#39; unset</span>
+<span class="hl-comment"># quiz: why does this succeed?</span>
+<span class="hl-function">foo</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;a&quot; &quot;b&quot;</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[[1]]
+[1] 1
+
+[[2]]</code></pre>
+</div>
+</div>
+<p>So, when <code>foo()</code> above is evaluated, the
+formals <code>a</code> and <code>b</code> have already been bound
+within the generated local environment. But
+there’s still the over-arching question:
+when, and how, are they bound exactly? If
+we assign an argument name the result of an
+expression, e.g. <code>foo(x = 1 + 2)</code>, when will
+<code>1 + 2</code> be evaluated?</p>
+<p>Let’s illustrate with an example. Try to guess what
+the output of the following function call will be.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">fn</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-function">cat</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;+ fn</span><span class="hl-string-escape">\n</span><span class="hl-string">&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">x</span> <span class="hl-comment"># (1)</span>
+  <span class="hl-variable">x</span> <span class="hl-comment"># (2)</span>
+  <span class="hl-function">cat</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;- fn</span><span class="hl-string-escape">\n</span><span class="hl-string">&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-function">fn</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span> <span class="hl-operator">=</span> <span class="hl-function">cat</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;&gt; x</span><span class="hl-string-escape">\n</span><span class="hl-string">&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>+ fn
+&gt; x
+- fn</code></pre>
+</div>
+</div>
+<p>You might be surprised that <code>&gt; x</code> is not
+printed until <code>x</code> is actually evaluated in
+the function body, and that it is only
+printed once. Why is that?</p>
+<p>This demonstrates <code>R</code>s lazy evaluation of
+function arguments. When <code>R</code> binds
+formals to the local generated function
+environments, it does so with a <em>promise</em>.
+Roughly speaking, a <em>promise</em> is a
+transient object that does not produce the
+result of its evaluation until explicitly
+requested. It is only evaluated once; after
+it has been evaluated, the returned value
+is stored and returned on any later
+subsequent evaluations of that object.</p>
+<p>This means that, in the first call to <code>x</code>
+above, the expression <code>cat(&quot;&gt; x\n&quot;)</code> is
+evaluated, and its result is returned and
+assigned to <code>x</code> (in this case, calling the
+<code>cat()</code> function just returns <code>NULL</code>). The
+second time, we’ve already ‘forced’ the
+promise, and so we don’t evaluate <code>x</code>
+again.</p>
+<p>We now understand all the main pieces in
+how <code>R</code> evaluates a function! I am glossing
+over the details related to argument
+matching. Given what you know now, try to
+convince yourself that this stage simply
+maps function argument names to promises to
+be executed later – either with the
+default argument, or an argument provided
+by you, the user.</p>
+<p>Pop quiz: can you predict the result of
+this function call?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">tricky</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span> <span class="hl-operator">=</span> <span class="hl-variable">y</span> <span class="hl-operator">&lt;-</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">x</span>
+  <span class="hl-variable">y</span>
+<span class="hl-punctuation-bracket">}</span>
+<span class="hl-function">tricky</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+</div>
+<p>Because <code>x</code> is a promise, with expression
+<code>y &lt;- TRUE</code>, when that promise is evaluated
+we bind the symbol <code>y</code> with value <code>TRUE</code> in
+the executing environment. Therefore,
+attempting to access <code>y</code> after forcing the
+promise bound to <code>x</code> will succeed.</p>
+<p>That said, please don’t actually write code
+like this.</p>
+</section>
+<section id="putting-it-together" class="section level3">
+<h3 class="anchored" data-anchor-id="putting-it-together">Putting it Together</h3>
+<p>Given the above, let’s try simulating
+what happens during function evaluation
+ourselves. We’ll make use of one tool,
+<code>delayedAssign()</code>, which will allow us
+to generate a promise.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment">## attempt to evaluate the aformentioned</span>
+<span class="hl-comment">## &#39;fn&#39;, with &#39;x = cat(&quot;&gt; x\n&quot;)&#39;.</span>
+
+<span class="hl-comment"># collect our three musketeers from the</span>
+<span class="hl-comment"># aforementioned &#39;fn&#39; function.</span>
+<span class="hl-variable">formals</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">formals</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fn</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">body</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">body</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fn</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">fn_env</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">environment</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fn</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># generate an env to host evaluation.</span>
+<span class="hl-variable">eval_env</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">new.env</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">parent</span> <span class="hl-operator">=</span> <span class="hl-variable">fn_env</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># bind &#39;x = cat(&quot;&gt; x\n&quot;)&#39; in that env,</span>
+<span class="hl-comment"># as a promise.</span>
+<span class="hl-function">delayedAssign</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;x&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">cat</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;&gt; x</span><span class="hl-string-escape">\n</span><span class="hl-string">&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+              <span class="hl-variable">eval_env</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">eval_env</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># evaluate the fn body in that env.</span>
+<span class="hl-function">eval</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">body</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">envir</span> <span class="hl-operator">=</span> <span class="hl-variable">eval_env</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>+ fn
+&gt; x
+- fn</code></pre>
+</div>
+</div>
+<p>And voila – we’ve successfully simulated
+function evaluation in <code>R</code>. Now let’s put
+this all together in a function. We’ll
+call it <code>evalf()</code>, for ‘evaluate function’.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># evaluate a function, binding named arguments</span>
+<span class="hl-comment"># in &#39;...&#39; to the local evaluation env</span>
+<span class="hl-function">evalf</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">fn</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-constant-builtin">...</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  
+  <span class="hl-comment"># collect the main pieces we need for eval</span>
+  <span class="hl-variable">body</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">body</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fn</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">fn_env</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">environment</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fn</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">formals</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">formals</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fn</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">eval_env</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">new.env</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">parent</span> <span class="hl-operator">=</span> <span class="hl-variable">fn_env</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># capture unevaluated expressions passed</span>
+  <span class="hl-comment"># within the dots</span>
+  <span class="hl-variable">dots</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">eval</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">substitute</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">alist</span><span class="hl-punctuation-bracket">(</span><span class="hl-constant-builtin">...</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># assign default arguments</span>
+  <span class="hl-comment"># note that, because &#39;delayedAssign&#39; tries</span>
+  <span class="hl-comment"># to capture the passed expression as-is,</span>
+  <span class="hl-comment"># we use &#39;do.call&#39; for force e.g. &#39;formals[[i]]&#39;</span>
+  <span class="hl-comment"># to evaluate to the actual expression within</span>
+  <span class="hl-keyword-repeat">for</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span> <span class="hl-keyword">in</span> <span class="hl-function">seq_along</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">formals</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+    <span class="hl-function">do.call</span><span class="hl-punctuation-bracket">(</span><span class="hl-namespace">base</span><span class="hl-operator">::</span><span class="hl-variable">delayedAssign</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span>
+      <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">formals</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]]</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">formals</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]]</span><span class="hl-punctuation-delimiter">,</span>
+      <span class="hl-variable">eval_env</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">eval_env</span>
+    <span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-punctuation-bracket">}</span>
+  
+  <span class="hl-comment"># override with user-supplied args</span>
+  <span class="hl-keyword-repeat">for</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span> <span class="hl-keyword">in</span> <span class="hl-function">seq_along</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">args</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+    <span class="hl-function">do.call</span><span class="hl-punctuation-bracket">(</span><span class="hl-namespace">base</span><span class="hl-operator">::</span><span class="hl-variable">delayedAssign</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span>
+      <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">dots</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]]</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">dots</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]]</span><span class="hl-punctuation-delimiter">,</span>
+      <span class="hl-variable">eval_env</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">eval_env</span>
+    <span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-punctuation-bracket">}</span>
+  
+  <span class="hl-comment"># evaluate it!</span>
+  <span class="hl-function">eval</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">body</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">envir</span> <span class="hl-operator">=</span> <span class="hl-variable">eval_env</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># run our original example function</span>
+<span class="hl-function">evalf</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">fn</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">x</span> <span class="hl-operator">=</span> <span class="hl-function">cat</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;&gt; x</span><span class="hl-string-escape">\n</span><span class="hl-string">&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>+ fn
+&gt; x
+- fn</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># try calling &#39;rnorm&#39; with &#39;n = 2&#39;</span>
+<span class="hl-function">evalf</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">rnorm</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">n</span> <span class="hl-operator">=</span> <span class="hl-number">2</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] -0.4230242  0.2105074</code></pre>
+</div>
+</div>
+<p><em>Voila!</em></p>
+<p>Note that this scheme really is quite
+simplified – it does not capture what
+happens with S3 or S4 dispatch, and it
+also does not reflect what happens when
+so-called <code>primitive</code> functions are
+called:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">evalf</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">c</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">2</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">3</span><span class="hl-punctuation-bracket">)</span>           <span class="hl-comment"># nope!</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-error">
+<pre><code>Error in `new.env()`:
+! use of NULL environment is defunct</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">evalf</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">head</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">x</span> <span class="hl-operator">=</span> <span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">10</span><span class="hl-punctuation-bracket">)</span>       <span class="hl-comment"># sorry!</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-error">
+<pre><code>Error:
+! generic &#39;function&#39; is not a function</code></pre>
+</div>
+</div>
+<p>It does otherwise accurately portray
+how evaluation of ‘vanilla’ <code>R</code> functions
+works. Behind the scenes, <code>R</code>
+will handle dispatch and such using C code,
+and perform non-standard evaluation to
+handle things like the use of <code>UseMethod()</code>
+within a function body.</p>
+<p>Hopefully this exercise has helped you
+piece together what happens behind the
+scenes in <code>R</code> function evaluation, and
+given you some understanding of how
+<code>R</code>’s lazy evaluation of function
+arguments works.</p>
+<hr />
+<p>EDIT 1: Improved implementation of <code>evalf()</code>;
+the original version did not capture promises
+appropriately.</p>
+</section>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

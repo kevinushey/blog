@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2015-05-24">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-05-24-happy-tmux.html">
+<title>Happy tmux – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Happy tmux</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">May 24, 2015</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>I was recently introduced to the joys of
+<a href="http://tmux.sourceforge.net/"><code>tmux</code></a> by
+a colleague, and felt like sharing a bit of
+what I learned.</p>
+<section id="whats-tmux" class="section level2">
+<h2 class="anchored" data-anchor-id="whats-tmux">What’s tmux?</h2>
+<p><code>tmux</code> is a <strong>t</strong>erminal <strong>mul</strong>tiplexer,
+which is a fancy way of saying that <code>tmux</code>
+manages multiple terminals for you – and
+it does a couple things for you, very well.</p>
+<ul>
+<li><p>It provides a ‘window manager’ for
+terminals – you can view multiple terminals
+at the same time, with many options for
+tiling (e.g. vertical and horizontal splits,
+4-pane layouts, and so on)</p>
+</li>
+<li><p>Persistent sessions, so you can start a
+session at some time and re-attach to it at
+a later time. Incredibly useful when working
+remotely, e.g. when running code on a
+cluster, or otherwise ‘remote’ device.</p>
+</li>
+</ul>
+</section>
+<section id="how-do-i-install-it" class="section level2">
+<h2 class="anchored" data-anchor-id="how-do-i-install-it">How do I install it?</h2>
+<p>If you’re on a *nix distribution, you can
+get <code>tmux</code> using your package manager; if
+you’re on OS X, I suggest using
+<a href="http://brew.sh/">homebrew</a> and performing
+a simple <code>brew install tmux</code>.</p>
+</section>
+<section id="how-do-i-use-it" class="section level2">
+<h2 class="anchored" data-anchor-id="how-do-i-use-it">How do I use it?</h2>
+<p>You can launch <code>tmux</code> just by calling
+<code>tmux</code> from your shell. After running that,
+you should see a new shell, but with
+<code>tmux</code>’s status bar at the bottom. Like <code>vim</code>,
+<code>tmux</code> provides a lot of modal functionality
+with a minimal amount of visual feedback;
+ie, it assumes you know what you’re doing.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure>
+<p><img src="../images/tmux-base.png" alt="tmux-base" class="img-fluid" /></p>
+<figcaption aria-hidden="true">
+tmux-base
+</figcaption>
+</figure>
+</div>
+<p>When working with <code>tmux</code>, it’s mostly like
+working in any old plain terminal session –
+ie, after starting <code>tmux</code>, you’ll just be
+planted into a shell and you can do things
+as you normally would. The only difference
+is the little status bar at the bottom:</p>
+<p>However, by typing
+a special <strong>prefix</strong> key, you can switch to
+what I’ll call <code>tmux-mode</code> and start
+asking <code>tmux</code> to execute some commands.</p>
+<p>By default, the prefix key combination is
+<code>Ctrl + B</code>. If you’re following along, try
+executing these commands to create a <code>tmux</code>
+session and then split your ‘window’:</p>
+<pre><code>tmux
+&lt;Ctrl + B&gt; %</code></pre>
+<p>After doing this, you should see you now have
+two terminals open, in a vertical split. Sweet!</p>
+<div class="quarto-figure quarto-figure-center">
+<figure>
+<p><img src="../images/tmux-split.png" alt="tmux-split" class="img-fluid" /></p>
+<figcaption aria-hidden="true">
+tmux-split
+</figcaption>
+</figure>
+</div>
+<p>You can then switch back-and-forth between these
+two terminals with e.g.</p>
+<pre><code>&lt;Ctrl + B&gt; &lt;Right&gt;  ## select right pane
+&lt;Ctrl + B&gt; &lt;Left&gt;   ## select left pane</code></pre>
+<p>What you’re seeing now is, in <code>tmux</code> parlance, is
+two <strong>panes</strong> in a single <strong>window</strong>. This is a bit
+at odds with how we normally call these; e.g. I
+would prefer to say we have two <strong>windows</strong> open
+with a single <strong>tab</strong>, but it is what it is.</p>
+<p>Let’s try creating a new window (tab) and
+navigating back and forth:</p>
+<pre><code>&lt;Ctrl + B&gt; c ## &#39;c&#39; for create
+&lt;Ctrl + B&gt; n ## &#39;n&#39; for next
+&lt;Ctrl + B&gt; p ## &#39;p&#39; for previous</code></pre>
+<p>You can also list the set of all available
+windows with <code>&lt;Ctrl + B&gt; w</code> – this gives you
+a list of all available windows and select one
+from there.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure>
+<p><img src="../images/tmux-windows.png" alt="tmux-windows" class="img-fluid" /></p>
+<figcaption aria-hidden="true">
+tmux-windows
+</figcaption>
+</figure>
+</div>
+<p>Now, we have a good ‘sense’ for how <code>tmux</code> works:</p>
+<ol type="1">
+<li>Type the prefix key,</li>
+<li>Press a second key to perform from <code>tmux</code> action.</li>
+</ol>
+<p>There’s a lot of utility in having an editor
+open in one pane, documentation in another,
+and perhaps an active console in another.</p>
+<p>There’s plenty more to learn as far as <code>tmux</code>
+keybindings and functionality goes, but I’ll
+leave most of that to your Google-fu, as well as
+some links that I found particularly helpful:</p>
+<ul>
+<li><a href="https://mutelight.org/practical-tmux">Practical tmux</a></li>
+<li><a href="https://justin.abrah.ms/dotfiles/tmux.html">Tools I use: tmux</a></li>
+</ul>
+<p>And, if you’re on OS X, follow
+<a href="https://robots.thoughtbot.com/tmux-copy-paste-on-os-x-a-better-future">this link</a>
+to get <code>tmux</code> to use the system clipboard.</p>
+</section>
+<section id="whats-in-my-.tmux.conf" class="section level2">
+<h2 class="anchored" data-anchor-id="whats-in-my-.tmux.conf">What’s in my .tmux.conf?</h2>
+<p><code>tmux</code> is similar to Emacs in that you’re
+generally encouraged to configure it to your
+own taste.</p>
+</section>
+<section id="alternatives-gnu-screen" class="section level2">
+<h2 class="anchored" data-anchor-id="alternatives-gnu-screen">Alternatives: GNU screen</h2>
+<p>You might be familiar with
+<a href="http://www.gnu.org/software/screen/"><code>screen</code></a>:
+<code>tmux</code> is a (newer) alternative with a much saner
+configuration language, but there are still many
+who swear by <code>screen</code>. In my (uneducated) opinion,
+unless you’re already very comfortable with <code>screen</code>,
+you’re better off learning and using <code>tmux</code>. If you’re
+curious, there was a <a href="https://news.ycombinator.com/item?id=7757812">lively debate</a>
+on Hacker News.</p>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

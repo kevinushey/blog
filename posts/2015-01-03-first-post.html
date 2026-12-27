@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2015-01-03">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-01-03-first-post.html">
+<title>First Post! – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">First Post!</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">January 3, 2015</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>This is the first post for my
+<a href="http://www.r-project.org/">R</a> + <a href="http://yihui.name/knitr/">knitr</a> +
+<a href="http://jekyllrb.com/">jekyll</a> + <a href="https://github.com/poole/poole">poole</a>
+powered blog.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">print</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;Hello, world!&quot;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;Hello, world!&quot;</code></pre>
+</div>
+</div>
+<p>Expect to see some more substantial content in the future!</p>
+<section id="how-it-works" class="section level2">
+<h2 class="anchored" data-anchor-id="how-it-works">How It Works</h2>
+<p>I, like most other programmers, am incredibly lazy, and needed a way to author
+a blog that was:</p>
+<ol type="1">
+<li>Stupidly easy to write for, and</li>
+<li>Stupidly easy to deploy.</li>
+</ol>
+<p>I’m using a combination of <a href="http://jekyllrb.com/">jekyll</a>, which is used to
+generate the site itself; <a href="https://github.com/poole/poole">poole</a> with the theme
+<a href="http://lanyon.getpoole.com/">Lanyon</a> to get a jump start with Jekyll (alongside
+some very nice, responsive CSS), and a simple <code>make.R</code> script that converts
+<code>.Rmd</code> posts into <code>.md</code> that can be served on GitHub pages, which is driven
+mainly through the <a href="http://yihui.name/knitr/">knitr</a> package.</p>
+<p>The <code>R</code> script that powers this website is fairly simple – we call
+<code>knitr::knit()</code>, with some knitr hooks + templating set up to support the
+Jekyll-style markdown output. Check it out <a href="https://github.com/kevinushey/blog/blob/2751431/make.R">here</a>!</p>
+<p>Finally, I have a simple <code>Makefile</code> simply calls
+<code>R --vanilla --slave -f make.R</code> to make the site. So, when I want to
+write a new article, I can just:</p>
+<ol type="1">
+<li>Create a file <code>&lt;date&gt;-&lt;title&gt;</code> in <code>post/</code>,</li>
+<li>Write something that may or may not be incredibly exciting to read,</li>
+<li>Call <code>make</code> to update the site.</li>
+</ol>
+<p>In fact, for 1., because (as I said before) I am a very lazy programmer,
+so I also have a local <code>.Rprofile</code> for this project that gives me some
+simple functions. In particular, I have a function <code>create_post()</code> for
+creating a new post with some title, and the current date automatically
+pre-pended to the post name.</p>
+<p>Then <a href="https://pages.github.com/">GitHub Pages</a> takes care of calling Jekyll
+to produce the actual site to be served. Neat!</p>
+<p>The icing on the cake – by giving the project an (empty) <code>DESCRIPTION</code> file,
+and telling <a href="http://www.rstudio.com/">RStudio</a> that this is a
+<code>Makefile</code>-managed project, I can also
+rebuild the site right from RStudio with <code>Cmd + Shift + B</code>.</p>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

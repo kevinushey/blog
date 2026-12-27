@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2018-02-21">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2018-02-21-string-encoding-and-r.html">
+<title>String Encoding and R – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">String Encoding and R</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+<div class="quarto-category">encoding</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">February 21, 2018</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>This blog post is an attempt to explore, and answer, the surprisingly difficult question:</p>
+<blockquote>
+<p>How do I write UTF-8 encoded content to a file?</p>
+</blockquote>
+<p>Let’s suppose that you are a package author who needs to process some text provided by the user. To keep your life simple, you want to ensure that everything you read and write is encoded in the UTF-8 encoding, since that encoding can broadly represent characters from nearly all languages. Your gut reaction might be to open a connection and write to it, like the following:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">write_utf8</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">text</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">f</span> <span class="hl-operator">=</span> <span class="hl-function">tempfile</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  
+  <span class="hl-comment"># ensure text is UTF-8</span>
+  <span class="hl-variable">utf8</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">enc2utf8</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">text</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># create connection with UTF-8 encoding</span>
+  <span class="hl-variable">con</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">file</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">f</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">open</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;w+&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">encoding</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;UTF-8&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">writeLines</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">utf8</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">con</span> <span class="hl-operator">=</span> <span class="hl-variable">con</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">close</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">con</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># read back from the file just to confirm</span>
+  <span class="hl-comment"># everything looks as expected</span>
+  <span class="hl-function">readLines</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">f</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">encoding</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;UTF-8&quot;</span><span class="hl-punctuation-bracket">)</span>
+  
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>And this might appear to do the right thing on your computer.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">write_utf8</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;brûlée&quot;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;brûlée&quot;</code></pre>
+</div>
+</div>
+<p>Unfortunately, a Windows user reports trouble when attempting to write the Japanese character ‘鬼’:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-operator">&gt;</span> <span class="hl-function">write_utf8</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;鬼&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;&lt;U+9B3C&gt;&quot;</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>But you ask your Japanese friend to test your function out, and all appears fine on his system:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-operator">&gt;</span> <span class="hl-function">write_utf8</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;鬼&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;鬼&quot;</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>But, even weirder, on your Japanese friend’s system, he gets some odd output when attempting to write “brûlée”:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-operator">&gt;</span> <span class="hl-function">write_utf8</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;brûlée&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;br璉馥&quot;</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>Something is definitely going wrong here, but <em>what</em>?</p>
+<section id="string-encoding" class="section level2">
+<h2 class="anchored" data-anchor-id="string-encoding">String Encoding</h2>
+<p>Before we dive into R’s internals, it behooves us to discuss encodings. I will try to introduce just enough material so we can understand what encoding is and how written language is understood by a computer, but I will gloss over a bit of history. Please see <a href="http://kunststube.net/encoding/">What Every Programmer Absolutely, Positively Needs To Know About Encodings And Character Sets To Work With Text</a> for an excellent introduction to encoding if you want to know more.</p>
+<p>How does a computer store text? Language is complex. Computers, conversely, are simple. They have bytes. Sequences of zeroes and ones. Our only choice is to figure out how to translate the complex elements of written language into bytes. How do we do that?</p>
+<p>The answer to that is encoding. An encoding is used to map a <em>piece of language</em> to a <em>sequence of bytes</em>. As an example, you might be familiar with the <a href="https://en.wikipedia.org/wiki/ASCII">ASCII (American Standard Code for Information Interchange)</a> encoding. This is a system for encoding English characters, as well as a subset of commonly-used symbols. In this system, the letter ‘a’ is represented by the byte sequence <code>01100001</code>. You can convince yourself of this fact with <code>pryr::bits()</code>:</p>
+<!-- pryr has been archived on CRAN and no longer builds against current
+     versions of R, so the pryr chunks in this post are not evaluated; their
+     output is what the post originally rendered. -->
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-namespace">pryr</span><span class="hl-operator">::</span><span class="hl-function">bits</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&#39;a&#39;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] &quot;01100001&quot;</code></pre>
+<p>Rather than the sequence of bytes, we could also say that the letter ‘a’ is mapped to the same integer represented by that sequence of bytes. That number is 97:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-namespace">pryr</span><span class="hl-operator">::</span><span class="hl-function">bits</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">97L</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] &quot;00000000 00000000 00000000 01100001&quot;</code></pre>
+<p>Or, more commonly, you might see that number represented using a hex encoding:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-namespace">pryr</span><span class="hl-operator">::</span><span class="hl-function">bits</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">0x61L</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] &quot;00000000 00000000 00000000 01100001&quot;</code></pre>
+<p>Still, the essence is the same. If one is to process bytes using the ASCII encoding, that means that the byte sequence <code>01100001</code> should be <em>interpreted</em> as the English letter ‘a’, and the letter ‘a’ should be <em>encoded</em> on the system as the byte sequence <code>01100001</code>. For brevity, we can denote that byte sequence by the same integer it happens to represent; <code>97</code>. More commonly, though, these numbers are represented using hex notation, and so this byte sequence would be represented as <code>0x61</code>.</p>
+<p>ASCII, however, is quite limited as an encoding. It was not designed to be able to represent the whole breadth of written language; rather, it was just designed to represent 128 commonly used characters and symbols from English. What if we want to represent non-English characters?</p>
+<p>You might imagine one solution would be to define different encodings for different languages. This is precisely what is done on Windows: Japanese users can install a Japanese version of Windows to get a Japanese locale with characters encoded in a Japanese encoding; Chinese users can install a Chinese version of Windows to get a Chinese encoding, and so on.</p>
+<p>These systems hit a road block, though – what if you want to represent <em>multiple</em> languages within the same stream of bytes? All the encodings discussed thus far are systems for representing a single written language; what if we want to represent them all?</p>
+<p>Enter <a href="https://en.wikipedia.org/wiki/Unicode">Unicode</a>. The Unicode standard is effectively a standardized system for the encoding of <em>all</em> written languages. The unicode standard was specifically designed to be ASCII compatible – in other words, with the unicode standard, the letter ‘a’ is still mapped to the code point 97; or, more commonly represented under the unicode standard, <code>&lt;U+0061&gt;</code>. Note that this is just the hex representation of that same number. In the Unicode standard, the character ‘û’ is mapped to code point <code>&lt;U+00FB&gt;</code>; the character ‘é’ maps to <code>&lt;U+00E9&gt;</code>; the character ‘鬼’ maps to <code>&lt;U+9B3C&gt;</code>, and so on. To represent the character ‘鬼’ on a system, we need to write a byte sequence that represents the code point <code>&lt;U+9B3C&gt;</code>.</p>
+<p>However, unicode is <em>not</em> an encoding. It’s a system of uniquely mapping language constructs to numbers. We still need a way of representing the unicode standard in an actual encoding – that is, mapping characters defined in the unicode standard to a sequence of bytes. Somewhat confusingly, there are <em>multiple</em> ways of encoding unicode characters. <a href="https://en.wikipedia.org/wiki/UTF-8">UTF-8</a> is one such encoding, but there also exist variants such at <a href="https://en.wikipedia.org/wiki/UTF-16">UTF-16</a> and <a href="https://en.wikipedia.org/wiki/UTF-32">UTF-32</a>. Discussing the differences is a bit out of scope for this blog post, but effectively they’re just different ways of mapping the Unicode-specified code points to byte sequences. There just happen to be different tradeoffs between different ways of representing the different sequences. Nowadays, UTF-8 dominates because its pros tend to outweigh its cons, but it is not entirely ubiquitous.</p>
+<p>The heart of what I want to illustrate, though, is that:</p>
+<ul>
+<li>Text is represented on computers by sequences of bytes;</li>
+<li>An encoding is used to map sequences of bytes to the written language it represents;</li>
+<li>The unicode standard is an effort to map written language to a single, standardized encoding;</li>
+<li>UTF-8 is the most common way of encoding unicode characters, but it is not the only way.</li>
+</ul>
+<p>We’re now armed with enough knowledge to speak about encodings in R.</p>
+</section>
+<section id="string-encoding-in-r" class="section level2">
+<h2 class="anchored" data-anchor-id="string-encoding-in-r">String Encoding in R</h2>
+<p>In R, character vectors have two pieces of information: a sequence of bytes, and an encoding in which those bytes should be interpreted. The encoding of a particular string can be queried with the <code>Encoding()</code> function:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">Encoding</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&#39;a&#39;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;unknown&quot;</code></pre>
+</div>
+</div>
+<p>There are four encodings that are commonly reported in this case:</p>
+<ul>
+<li><code>latin1</code>: Also known as <a href="https://en.wikipedia.org/wiki/ISO/IEC_8859-1">ISO/IEC 8859-1</a>, this is a specific kind of ‘extended ASCII’ encoding;</li>
+<li><code>UTF-8</code>: An encoding system used for representing text encoded using the <a href="https://en.wikipedia.org/wiki/Unicode">Unicode</a> standard;</li>
+<li><code>bytes</code>: The associated text has no ‘real’ encoding; that is, the text may not be interpretable as a written language;</li>
+<li><code>unknown</code>: The associated encoding is ‘unknown’, but assumed to be the same as the encoding associated with the active locale – that is, the locale as reported by <code>Sys.getlocale()</code>.</li>
+</ul>
+<p>R uses the <a href="https://en.wikipedia.org/wiki/Iconv">iconv</a> library to translate text between the various encodings. For example:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">utf8</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;</span><span class="hl-string-escape">\u00fb</span><span class="hl-string">&quot;</span>  <span class="hl-comment"># &#39;û&#39;</span>
+<span class="hl-variable">latin1</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">iconv</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">utf8</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">to</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;latin1&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">paste</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">latin1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;(latin1):&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-namespace">pryr</span><span class="hl-operator">::</span><span class="hl-function">bits</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">latin1</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] &quot;û (latin1): 11111011&quot;</code></pre>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">paste</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">utf8</span><span class="hl-punctuation-delimiter">,</span>   <span class="hl-string">&quot;(UTF-8) :&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-namespace">pryr</span><span class="hl-operator">::</span><span class="hl-function">bits</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">utf8</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] &quot;û (UTF-8) : 11000011 10111011&quot;</code></pre>
+<p>Hopefully this drives home the point that we can represent the same character with a different sequence of bytes under different encodings.</p>
+<p>So then, what goes wrong in our aforementioned example? We tried to write content to a connection opened with UTF-8 encoding, but that didn’t seem to work.</p>
+<p>Wait, what does that actually <em>mean</em>:</p>
+<blockquote>
+<p>write content to a connection opened with UTF-8 encoding</p>
+</blockquote>
+<p>Our content is <em>already</em> UTF-8 encoded, isn’t it? so what we <em>really</em> want to do is just write our text byte-for-byte to the associated connection. So why are we trying to specify an encoding on the connection?</p>
+<p>The documentation from <code>?writeLines</code> makes this more clear:</p>
+<blockquote>
+<p>Normally, character strings with marked encodings are converted to the current encoding before being passed to the connection (which might do further re-encoding)</p>
+</blockquote>
+<p>Let’s unpack this a bit. This line states that translation between encodings is potentially happening at two places:</p>
+<ul>
+<li><p>First, the text you provided to <code>writeLines()</code> is translated to the <em>current</em>, or <em>native</em>, encoding;</p>
+</li>
+<li><p>Next, that text is sent to the connection, which attempts to translate it back to the <em>requested</em> (in our case, <code>UTF-8</code>) encoding.</p>
+</li>
+</ul>
+<p>In other words, in our attempt to write UTF-8 content to a file, we unknowingly did a round trip through the system encoding! And, as you might imagine, this will fail if you happen to attempt to write characters that aren’t representable in the user’s system encoding – for example, Japanese characters in an English locale.</p>
+<p>In other words, what we <em>really</em> want to do is:</p>
+<ol type="1">
+<li>Ensure that content is UTF-8 encoded;</li>
+<li>Open a connection that skips any possible translation as well;</li>
+<li>Ask <code>writeLines()</code> to skip any possible translation.</li>
+</ol>
+<p>Opening a connection with <code>encoding = &quot;native.enc&quot;</code> makes step 2 possible, and invoking <code>writeLines(..., useBytes = TRUE)</code> makes step 3 possible. Let’s re-write our <code>write_utf8()</code> routine once more with this in mind:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">write_utf8</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">text</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">f</span> <span class="hl-operator">=</span> <span class="hl-function">tempfile</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  
+  <span class="hl-comment"># step 1: ensure our text is utf8 encoded</span>
+  <span class="hl-variable">utf8</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">enc2utf8</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">text</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># step 2: create a connection with &#39;native&#39; encoding</span>
+  <span class="hl-comment"># this signals to R that translation before writing</span>
+  <span class="hl-comment"># to the connection should be skipped</span>
+  <span class="hl-variable">con</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">file</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">f</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">open</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;w+&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">encoding</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;native.enc&quot;</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># step 3: write to the connection with &#39;useBytes = TRUE&#39;,</span>
+  <span class="hl-comment"># telling R to skip translation to the native encoding</span>
+  <span class="hl-function">writeLines</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">utf8</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">con</span> <span class="hl-operator">=</span> <span class="hl-variable">con</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">useBytes</span> <span class="hl-operator">=</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># close our connection</span>
+  <span class="hl-function">close</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">con</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># read back from the file just to confirm</span>
+  <span class="hl-comment"># everything looks as expected</span>
+  <span class="hl-function">readLines</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">f</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">encoding</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;UTF-8&quot;</span><span class="hl-punctuation-bracket">)</span>
+  
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>How does this work, exactly? The <code>useBytes</code> argument of <code>writeLines()</code> effectively means, “pretend this text is in the native encoding, and perform no translation”. Then, by opening a connection using <code>encoding = &quot;native.enc&quot;</code>, the connection receives data that it <em>assumes</em> is in the native encoding, and we have requested to translate to the native encoding. Since we’re sending native encoding in, and requesting native encoding out, no translation is performed. R hints at this behavior in the <strong>Encoding</strong> section of <code>?file</code>:</p>
+<blockquote>
+<p>Additionally, “” and “native.enc” both mean the ‘native’ encoding, that is the internal encoding of the current locale and hence no translation is done.</p>
+</blockquote>
+<p>But, again for emphasis, it’s necessary to understand that translation can occur at two places:</p>
+<ol type="1">
+<li><p>First, most of R’s routines for writing (e.g. <code>writeLines()</code>) will translate text to the native encoding unless you request otherwise;</p>
+</li>
+<li><p>Next, most R connections will <em>assume</em> they receive text in the native encoding, and so will translate to the encoding associated with the connection when possible.</p>
+</li>
+</ol>
+<p>What we’re doing is effectively ‘tricking’ R into believing it’s writing text in the native encoding, and through that trick, R skips any translation of the text we’re sending to the connection.</p>
+<p>You test this out on your Windows machine, and to your relief:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-operator">&gt;</span> <span class="hl-function">write_utf8</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;brûlée&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;brûlée&quot;</span>
+<span class="hl-operator">&gt;</span> <span class="hl-function">write_utf8</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;鬼&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;鬼&quot;</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>Unfortunately, your Japanese friend still reports an issue:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-operator">&gt;</span> <span class="hl-function">write_utf8</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;brûlée&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;br璉馥&quot;</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>You decide to dive in and take a look. Armed with the knowledge of encodings, you decide to look at what R believes the encoding for “brûlée” is. Here’s what you see in RStudio:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-operator">&gt;</span> <span class="hl-function">Sys.setlocale</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">locale</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;English&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;LC_COLLATE=English_United States.1252;LC_CTYPE=English_United States.1252;LC_MONETARY=English_United States.1252;LC_NUMERIC=C;LC_TIME=English_United States.1252&quot;</span>
+<span class="hl-operator">&gt;</span> <span class="hl-function">Encoding</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;brûlée&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;latin1&quot;</span>
+<span class="hl-operator">&gt;</span> <span class="hl-function">charToRaw</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;brûlée&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-number">62</span> <span class="hl-number">72</span> <span class="hl-variable">fb</span> <span class="hl-number">6</span><span class="hl-variable">c</span> <span class="hl-variable">e9</span> <span class="hl-number">65</span>
+<span class="hl-operator">&gt;</span> <span class="hl-function">Sys.setlocale</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">locale</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;Japanese&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;LC_COLLATE=Japanese_Japan.932;LC_CTYPE=Japanese_Japan.932;LC_MONETARY=Japanese_Japan.932;LC_NUMERIC=C;LC_TIME=Japanese_Japan.932&quot;</span>
+<span class="hl-operator">&gt;</span> <span class="hl-function">Encoding</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;brûlée&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;unknown&quot;</span>
+<span class="hl-operator">&gt;</span> <span class="hl-function">charToRaw</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;brûlée&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-number">62</span> <span class="hl-number">72</span> <span class="hl-variable">fb</span> <span class="hl-number">6</span><span class="hl-variable">c</span> <span class="hl-variable">e9</span> <span class="hl-number">65</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>Interesting – for some reason, R is selecting the wrong encoding for the “brûlée” string literal in a Japanese locale. Unfortunately, I don’t fully understand the mechanism by which R guesses the encoding of a string. But at least now we know “here be dragons” when it comes to the encoding of R string literals.</p>
+<p>Fortunately, we can avoid this altogether by using unicode code points in the string literal explicitly:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-operator">&gt;</span> <span class="hl-variable">text</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;br</span><span class="hl-string-escape">\u00Fb</span><span class="hl-string">l</span><span class="hl-string-escape">\u00e9</span><span class="hl-string">e&quot;</span>
+<span class="hl-operator">&gt;</span> <span class="hl-variable">text</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;brûlée&quot;</span>
+<span class="hl-operator">&gt;</span> <span class="hl-function">Encoding</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">text</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-error">[</span><span class="hl-number">1</span><span class="hl-error">]</span> <span class="hl-string">&quot;UTF-8&quot;</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>There’s one more thing we need to watch out for. It’s common to write to files by name, rather than by explicitly opening and closing a connection. For example:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">writeLines</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">text</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">file</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;results/output.txt&quot;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Behind the scenes, R will create a file connection for you, using the <code>file()</code> function. Let’s look at its signature:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">file</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>function (description = &quot;&quot;, open = &quot;&quot;, blocking = TRUE, encoding = getOption(&quot;encoding&quot;), 
+    raw = FALSE, method = getOption(&quot;url.method&quot;, &quot;default&quot;)) 
+{
+    .Internal(file(description, open, blocking, encoding, method, 
+        raw))
+}
+&lt;bytecode: 0x773f81b150&gt;
+&lt;environment: namespace:base&gt;</code></pre>
+</div>
+</div>
+<p>That file connection gets opened with an <em>encoding</em>. That encoding is supplied by the <code>encoding</code> option:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">getOption</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;encoding&quot;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;native.enc&quot;</code></pre>
+</div>
+</div>
+<p>Now, the default value of that encoding is <code>native.enc</code>, but it’s quite possible that users will have modified that option. However, when writing content you want to ensure that you’re writing to a connection opened with <code>encoding = &quot;native.enc&quot;</code>. To that end you should <em>avoid writing to files by name, and instead explicitly open and close the connection yourself</em>.</p>
+</section>
+<section id="summary" class="section level2">
+<h2 class="anchored" data-anchor-id="summary">Summary</h2>
+<ol type="1">
+<li><p>Encodings are a specification for the translation of written language into sequences of bytes that can be processed and understood by a computer.</p>
+</li>
+<li><p>By default, when attempting to write to a connection, R will translate your strings through the system encoding. This translation can fail if you attempt to write UTF-8 content that is not representable in the system encoding.</p>
+</li>
+<li><p>This translation can be suppressed, through the use of the <code>useBytes = TRUE</code> argument to <code>writeLines()</code>, and by ensuring connections are opened using <code>encoding = &quot;native.enc&quot;</code>.</p>
+</li>
+<li><p>Since the encoding used by connections is configurable through the R <code>encoding</code> option, it is important to explicitly open and close connections with the <code>native.enc</code> encoding.</p>
+</li>
+<li><p>Portable R scripts should use unicode code points, to avoid accidental mis-encoding of string literals.</p>
+</li>
+</ol>
+</section>
+<section id="learning-more" class="section level2">
+<h2 class="anchored" data-anchor-id="learning-more">Learning More</h2>
+<ul>
+<li><p>“What Every Programmer Absolutely, Positively Needs To Know About Encodings And Character Sets To Work With Text”. <a href="http://kunststube.net/encoding/" class="uri">http://kunststube.net/encoding/</a></p>
+</li>
+<li><p>“The Absolute Minimum Every Software Developer Absolutely, Positively Must Know About Unicode and Character Sets (No Excuses!)”. <a href="https://www.joelonsoftware.com/2003/10/08/the-absolute-minimum-every-software-developer-absolutely-positively-must-know-about-unicode-and-character-sets-no-excuses/" class="uri">https://www.joelonsoftware.com/2003/10/08/the-absolute-minimum-every-software-developer-absolutely-positively-must-know-about-unicode-and-character-sets-no-excuses/</a></p>
+</li>
+</ul>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

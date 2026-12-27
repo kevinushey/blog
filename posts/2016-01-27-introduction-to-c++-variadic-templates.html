@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2016-01-27">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2016-01-27-introduction-to-c++-variadic-templates.html">
+<title>Introduction to C++ Variadic Templates – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(', '\\)']],
+    displayMath: [['\\[', '\\]']],
+    tags: 'ams',
+  },
+  options: {
+    skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'annotation', 'annotation-xml'],
+  },
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Introduction to C++ Variadic Templates</h1>
+<div class="quarto-categories">
+<div class="quarto-category">cpp</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">January 27, 2016</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>This is a friendly introduction to variadic templates
+(and thereby, variadic functions) in C++. We can use
+variadic functions to write functions that accept an
+arbitrary number of arguments.</p>
+<p>First, let’s focus on the syntax: how do we <em>read</em>
+a variadic template? What are the different syntactic
+elements, and what are they called? Let’s look at a
+simple example. We’ll create a variadic function <code>ignore</code>
+that does nothing (it ignores its arguments).</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">template</span> <span class="hl-operator">&lt;</span><span class="hl-keyword">typename</span>... <span class="hl-type">Ts</span><span class="hl-operator">&gt;</span>  <span class="hl-comment">// (1)</span>
+<span class="hl-type">void</span> <span class="hl-function">ignore</span>(<span class="hl-type">Ts</span>... <span class="hl-variable">ts</span>) {}   <span class="hl-comment">// (2)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<ol type="1">
+<li><p>We use <code>typename... Ts</code> to declare <code>Ts</code> as a
+so-called <strong>template parameter pack</strong>. You’ll often see
+these called as e.g. <code>Ts</code>, as in, multiple <code>T</code>s. Other
+common names are <code>Args</code>, or <code>Rest</code>. The ellipsis (<code>...</code>)
+operator is used here to declare that <code>Ts</code> truly is a
+template parameter pack.</p>
+</li>
+<li><p>Our function signature accepts a closely-related
+<strong>function parameter pack</strong> – in other words, a bag of
+parameters, whose types are given by the aforementioned
+<strong>template parameter pack</strong>. It is declared as
+<code>Ts... ts</code>, with the ellipsis operator used to indicate that
+<code>Ts</code> does refer to a template parameter pack.</p>
+<p>You can mentally unwrap the above definition of <code>ignore</code> as:</p>
+</li>
+</ol>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">template</span> <span class="hl-operator">&lt;</span><span class="hl-keyword">typename</span> <span class="hl-type">T1</span>, <span class="hl-keyword">typename</span> <span class="hl-type">T2</span>, ..., <span class="hl-keyword">typename</span> <span class="hl-type">Tn</span><span class="hl-operator">&gt;</span>
+<span class="hl-type">void</span> <span class="hl-function">ignore</span>(<span class="hl-type">T1</span> <span class="hl-variable">t1</span>, <span class="hl-type">T2</span> <span class="hl-variable">t2</span>, ..., <span class="hl-type">Tn</span> <span class="hl-variable">tn</span>) {}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>This also makes it clear that each type in the template parameter
+pack can be different – just to be concrete, calling:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-function">ignore</span>(<span class="hl-number">1</span>, <span class="hl-number">2.0</span>, true)<span class="hl-delimiter">;</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>has the effect of instantiating our templated function with
+types <code>ignore&lt;int, double, bool&gt;(1, 2.0, true)</code>.</p>
+<p>An important side note: it’s possible for a template parameter
+pack to contain 0 types. This might be somewhat obvious, but
+it’ll become more important later.</p>
+<p>Okay, we know what they are – but how do we use them? How do
+we implement a variadic function that does some real work?</p>
+<p>Let’s start by implementing a variadic sum – it’ll take
+a bunch of arguments, and just attempt to add them all up.
+We’ll assume that the function returns a <code>double</code> for now,
+although in practice you’d probably like the result to
+depend on the input types (e.g. adding two <code>int</code>s should
+probably return an <code>int</code>).</p>
+<p>If you’re like me, the first thing you probably wished you
+could write was something like:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">template</span> <span class="hl-operator">&lt;</span><span class="hl-keyword">typename</span>... <span class="hl-type">Ts</span><span class="hl-operator">&gt;</span>
+<span class="hl-type">double</span> <span class="hl-function">sum</span>(<span class="hl-type">Ts</span>... <span class="hl-variable">ts</span>) {
+  <span class="hl-type">double</span> <span class="hl-variable">result</span> <span class="hl-operator">=</span> <span class="hl-number">0.0</span><span class="hl-delimiter">;</span>
+  <span class="hl-keyword">for</span> (<span class="hl-type">auto</span> <span class="hl-variable">el</span> : <span class="hl-variable">ts</span>)
+    <span class="hl-variable">result</span> <span class="hl-operator">+=</span> <span class="hl-variable">el</span><span class="hl-delimiter">;</span>
+  <span class="hl-keyword">return</span> <span class="hl-variable">result</span><span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Unfortunately, this won’t do. Here’s what I get from <code>clang</code>:</p>
+<pre><code>error: expression contains unexpanded parameter pack &#39;ts&#39;
+  for (auto el : ts)
+                 ^~</code></pre>
+<p>When it comes to handling variadic functions, you can’t
+think in the standard ‘iterative’ C++ style. You need to
+write such functions recursively – with a ‘base’ case, and
+a ‘recursive’ case that reduces, eventually, into a ‘base’
+case. This implies a separate function for each case.</p>
+<p>Unfortunately, none of this makes sense until you see
+an example. So let’s start with a working example, and then
+break it down.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-comment">// The base case: we just have a single number.</span>
+<span class="hl-keyword">template</span> <span class="hl-operator">&lt;</span><span class="hl-keyword">typename</span> <span class="hl-type">T</span><span class="hl-operator">&gt;</span>
+<span class="hl-type">double</span> <span class="hl-function">sum</span>(<span class="hl-type">T</span> <span class="hl-variable">t</span>) {
+  <span class="hl-keyword">return</span> <span class="hl-variable">t</span><span class="hl-delimiter">;</span>
+}
+
+<span class="hl-comment">// The recursive case: we take a number, alongside</span>
+<span class="hl-comment">// some other numbers, and produce their sum.</span>
+<span class="hl-keyword">template</span> <span class="hl-operator">&lt;</span><span class="hl-keyword">typename</span> <span class="hl-type">T</span>, <span class="hl-keyword">typename</span>... <span class="hl-type">Rest</span><span class="hl-operator">&gt;</span>
+<span class="hl-type">double</span> <span class="hl-function">sum</span>(<span class="hl-type">T</span> <span class="hl-variable">t</span>, <span class="hl-type">Rest</span>... <span class="hl-variable">rest</span>) {
+  <span class="hl-keyword">return</span> <span class="hl-variable">t</span> <span class="hl-operator">+</span> <span class="hl-function">sum</span>(<span class="hl-variable">rest</span>...)<span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>We have our ‘base’ case, accepting one argument <code>T</code>,
+and our ‘recursive’ case, accepting one or more arguments
+<code>T</code> and <code>Rest</code>. (Recall that a template parameter pack can be empty!)</p>
+<p>How exactly does this work? Let’s trace what happens when
+we try to call, for example, <code>sum(1.0, 2.0, 3.0)</code>. This is going
+to be a bit repetitive, but it’s worth it to walk through
+the process at least once.</p>
+<ol type="1">
+<li><p>The compiler generates code for <code>sum(1.0, 2.0, 3.0)</code>.
+There are two competing overloads for <code>sum</code> here: the
+base case, and the recursive case. Since we’re passing in
+three arguments, the base case does not apply (it only
+accepts a single argument), so we select the recursive case.</p>
+</li>
+<li><p>Type deduction is performed – the compiler deduces
+<code>T = double</code>, and puts the rest in our parameter pack,
+with <code>Rest = &lt;double, double&gt;</code>.</p>
+</li>
+<li><p>The compiler generates code for <code>t + sum(rest...)</code>. It
+sees the recursive call to <code>sum(rest...)</code>. Note the use of
+<code>...</code> to ‘unpack’ the template argument – this has the
+effect of transforming <code>sum(rest...)</code> to <code>sum(2.0, 3.0)</code>.</p>
+</li>
+<li><p>The compiler generates code for <code>sum(2.0, 3.0)</code>. As in the first case,
+there are two competing overloads: the base case, and the
+recursive case. The base case once again does not apply as
+we have more than one argument, so we select the recursive case.</p>
+</li>
+<li><p>Type deduction is performed – the compiler deduces
+<code>T = double</code>, and <code>Rest = &lt;double&gt;</code>. It’s subtle, but
+notice that we have now unpacked our original
+<code>&lt;double, double&gt;</code> pack to <code>T = double</code> and <code>Rest = &lt;double&gt;</code>.</p>
+</li>
+<li><p>The compiler generates code for <code>t + sum(rest...)</code>. It
+sees the recursive call to <code>sum(rest...)</code> – this time,
+with <code>sum(rest...)</code> expanding to simply <code>sum(3.0)</code>.</p>
+</li>
+<li><p>The compiler generates code for <code>sum(3.0)</code>. We have now finally
+hit our base case: the overload taking only <code>T</code> is more specialized,
+relative to the overload taking both <code>T</code> and <code>Ts...</code>. The compiler
+generates code for the base case, and we’re done with the recursion.</p>
+</li>
+</ol>
+<p>All in all, the expression expands in the following way (using indices
+to distinguish the various <code>t</code>s produced on expansion):</p>
+<pre><code>t0 + sum(rest...);         // initial state
+t0 + sum(t1, t2);          // unpack &#39;rest...&#39; as &#39;t1, t2&#39;
+t0 + (t1 + sum(rest...));  // replace &#39;sum(t1, t2)&#39; with code
+t0 + (t1 + sum(t2));       // unpack &#39;rest...&#39; as &#39;t2&#39;
+t0 + (t1 + (t2));          // &#39;sum(t2)&#39; --&gt; base case!</code></pre>
+<p>Or, if you prefer seeing it with numbers,</p>
+<pre><code>sum(1.0, 2.0, 3.0);
+1.0 + sum(2.0, 3.0);
+1.0 + (2.0 + sum(3.0));
+1.0 + (2.0 + (3.0));</code></pre>
+<p>And there we have it. Although our sum implementation makes use of
+compile-time recursion, the end result is a linear addition of code.
+Let’s outline the main techniques we’ve learned here:</p>
+<ul>
+<li><p>To unpack a parameter pack, use a templated function taking
+one (or more) parameters explicitly, and the ‘rest’ of the
+parameters as a template parameter pack.</p>
+</li>
+<li><p>Recurse towards a base case: call your recursive function with
+the ‘rest…’ arguments, and let the compiler unpack your parameters
+in subsequent calls to your recursive function.</p>
+</li>
+<li><p>Allow your base case to overload your recursive case – it will
+be selected in preference to the recursive case as soon as the
+parameter pack is empty.</p>
+</li>
+</ul>
+<p>Using variadic functions does indeed require a bit of a
+change in mindset, and is somewhat more verbose (given the
+amount of code required to write the base and recursive
+cases). However, these are the main tools you need for
+performing computation with variadics: unpack and reduce.</p>
+<p>Let’s make our function a little bit more clever: how about
+instead of computing the sum, we compute something like:</p>
+<p><span class="math display">\[ x_1^1 + x_2^2 + x_3^4 \]</span></p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-comment">// A function that &#39;squares&#39; a number; ie, multiples</span>
+<span class="hl-comment">// it by itself.</span>
+<span class="hl-keyword">template</span> <span class="hl-operator">&lt;</span><span class="hl-keyword">typename</span> <span class="hl-type">T</span><span class="hl-operator">&gt;</span>
+<span class="hl-type">T</span> <span class="hl-function">square</span>(<span class="hl-type">T</span> <span class="hl-variable">t</span>) { <span class="hl-keyword">return</span> <span class="hl-variable">t</span> <span class="hl-operator">*</span> <span class="hl-variable">t</span><span class="hl-delimiter">;</span> }
+
+<span class="hl-comment">// Our base case just returns the value.</span>
+<span class="hl-keyword">template</span> <span class="hl-operator">&lt;</span><span class="hl-keyword">typename</span> <span class="hl-type">T</span><span class="hl-operator">&gt;</span>
+<span class="hl-type">double</span> <span class="hl-function">power_sum</span>(<span class="hl-type">T</span> <span class="hl-variable">t</span>) { <span class="hl-keyword">return</span> <span class="hl-variable">t</span><span class="hl-delimiter">;</span> }
+
+<span class="hl-comment">// Our new recursive case.</span>
+<span class="hl-keyword">template</span> <span class="hl-operator">&lt;</span><span class="hl-keyword">typename</span> <span class="hl-type">T</span>, <span class="hl-keyword">typename</span>... <span class="hl-type">Rest</span><span class="hl-operator">&gt;</span>
+<span class="hl-type">double</span> <span class="hl-function">power_sum</span>(<span class="hl-type">T</span> <span class="hl-variable">t</span>, <span class="hl-type">Rest</span>... <span class="hl-variable">rest</span>) {
+  <span class="hl-keyword">return</span> <span class="hl-variable">t</span> <span class="hl-operator">+</span> <span class="hl-function">power_sum</span>(<span class="hl-function">square</span>(<span class="hl-variable">rest</span>)...)<span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Notice the expression <code>square(rest)...</code>. Recall that the <code>...</code>
+operator will expand an entire expression, so for example,
+when it’s called with <code>square(4.0, 6.0)...</code>, the compiler expands
+this as <code>square(4.0), square(6.0)</code>. Let’s trace the expansion of
+the resulting code:</p>
+<pre><code>power_sum(2.0, 4.0, 6.0);
+2.0 + power_sum(square(rest)...);
+2.0 + power_sum(square(4.0), square(6.0));
+2.0 + (square(4.0) + power_sum(square(rest)...))
+2.0 + (square(4.0) + power_sum(square(square(6.0)));
+2.0 + (square(4.0) + (square(square(6.0))))</code></pre>
+<p>It’s important to note that <code>...</code> can be used to expand a
+<em>whole expression</em> containing a parameter pack – this is
+what makes it so powerful! On the downside, this expansion
+can only occur in certain contexts, e.g. within a function
+call. Clever use of <code>...</code> expansion can allow you to avoid
+recursion in some cases, although some extra tricks beyond
+the scope of this article are required.</p>
+<section id="conclusion" class="section level2">
+<h2 class="anchored" data-anchor-id="conclusion">Conclusion</h2>
+<p>We’ve outlined some of the basic tools and patterns for
+implementing variadic functions:</p>
+<ul>
+<li><p>Use recursion to implement variadic functions – implement
+a base case, and a recursive case, and have the recursive
+case reduce to a base case call;</p>
+</li>
+<li><p>Use <code>...</code> to unpack parameter packs, or in more clever
+contexts, to unpack whole expressions containing a parameter
+pack.</p>
+</li>
+</ul>
+<p>As an aside, I tried to sidestep issues related to
+pass-by-reference vs. pass-by-value vs. so-called ‘perfect forwarding’,
+as they’re somewhat orthoginal to understanding variadic
+functions alone. However, if you want to learn more, you
+should check out
+<a href="http://eli.thegreenplace.net/2014/perfect-forwarding-and-universal-references-in-c/">Perfect forwarding and universal references in C++</a>.</p>
+</section>
+<section id="further-reading" class="section level2">
+<h2 class="anchored" data-anchor-id="further-reading">Further Reading</h2>
+<p>These are the resources I found most helpful when getting
+familiar with variadic templates, and will also outline
+some other techniques for effective use / implementations.</p>
+<ul>
+<li><a href="http://florianjw.de/en/variadic_templates.html">Using Variadic Templates Cleanly</a> — focuses on using <code>...</code> to unpack expressions, helping to avoid recursion.</li>
+<li><a href="http://eli.thegreenplace.net/2014/variadic-templates-in-c/">Variadic Templates in C++</a> — goes deeper, discussing variadic data structures and more.</li>
+<li><a href="http://en.cppreference.com/w/cpp/language/parameter_pack">CppReference</a> — the ‘standardese’ description of parameter packs, with some helpful examples.</li>
+</ul>
+</section>
+<section id="addendum" class="section level2">
+<h2 class="anchored" data-anchor-id="addendum">Addendum</h2>
+<p>Please note that I’m not a C++ expert; there’s likely a
+number of holes in my understanding, but what I divulge here
+will still hopefully be useful to other beginners.</p>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

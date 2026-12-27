@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2015-01-24">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-01-24-understanding-data-frame-subsetting.html">
+<title>Understanding [.data.frame – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Understanding [.data.frame</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">January 24, 2015</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>Welcome back! <a href="2015-01-04-needless-inefficiencies-1.html">Last post</a>,
+I looked at <code>head.default</code> and <code>tail.default</code>, and gave them
+a little bit of a hard time, but ultimately there’s nothing
+seriously wrong with their implementations. Today, we get to
+have a lot more fun. Fasten your seatbelts, because this will
+be a bumpy ride.</p>
+<p>The usual preamble: <code>[.data.frame</code> is very useful, nice and
+terse, and ‘makes sense’ once you adopt the <code>R</code> mindset.
+Get rows with <code>df[x, ]</code>, get column(s?) with <code>df[, x]</code>, or
+get columns with just plain old <code>df[x]</code>. Seems intuitive,
+on the face of it.</p>
+<p>Intuitively, <code>[.data.frame</code> seems like it shouldn’t be too
+hard to implement. For the numeric types, we’re trying to
+get rows or columns by index; for logical types, we get the
+rows or columns for which the vector elements are <code>TRUE</code>;
+for character vetors, we match on <code>names</code> or <code>row.names</code>.
+In addition, <code>data.frame</code>s should only contain atomic
+vectors – it is possible to stuff other objects in, but
+that is usually quite rare and prone to break in other,
+surprising, ways, and so is generally discouraged.
+Seems like there isn’t that much room for ugliness, right?</p>
+<p>We’ll start with one bit that is really subtle. We’ll call
+the subsetting indices as <code>df[i, j]</code>; that is, <code>i</code> denotes
+a vector used for row subsetting, while <code>j</code> denotes a vector
+used for column subsetting. Why is it
+that the following two statements can give different results?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">df</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-punctuation-bracket">]</span>
+<span class="hl-variable">df</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">]</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>In the first case, we are <strong>explicitly</strong> setting the <code>j</code> argument
+to be missing; in the second case, it is <strong>implicitly</strong> missing.
+It seems surprising, but <code>[.data.frame</code> does an ad-hoc dispatch
+based on the number of implicitly missing arguments. How does it
+do that?</p>
+<p>Can we use the <code>missing()</code> function to help us out here?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">f</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">i</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">j</span><span class="hl-punctuation-bracket">)</span> <span class="hl-function">cbind</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">missing</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">missing</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">j</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">rbind</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-function">f</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-comment">## implicitly missing</span>
+  <span class="hl-function">f</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span><span class="hl-punctuation-bracket">)</span> <span class="hl-comment">## explicitly missing</span>
+<span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>      [,1] [,2]
+[1,] FALSE TRUE
+[2,] FALSE TRUE</code></pre>
+</div>
+</div>
+<p>Well, that’s not helpful – <code>R</code> still believes that the <code>j</code>
+argument is missing in each case (which it is). But how do we differentiate
+between this notion of <strong>implicit</strong> and <strong>explicit</strong> missingness?</p>
+<p>Let’s look at the first few lines of <code>[.data.frame</code> to find
+out what really happens behind the scenes.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-error">function </span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-delimiter">,</span><span class="hl-error"> </span><span class="hl-variable-parameter">i</span><span class="hl-punctuation-delimiter">,</span><span class="hl-error"> </span><span class="hl-variable-parameter">j</span><span class="hl-punctuation-delimiter">,</span><span class="hl-error"> </span><span class="hl-variable-parameter">drop</span><span class="hl-error"> </span><span class="hl-operator">=</span><span class="hl-error"> </span><span class="hl-keyword-conditional">if</span><span class="hl-error"> </span><span class="hl-punctuation-bracket">(</span><span class="hl-function">missing</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-error"> </span><span class="hl-boolean">TRUE</span><span class="hl-error"> </span><span class="hl-keyword-conditional">else</span><span class="hl-error"> </span><span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span><span class="hl-error"> </span><span class="hl-operator">==</span><span class="hl-error"> 
+    </span><span class="hl-number">1</span><span class="hl-punctuation-bracket">)</span><span class="hl-error"> 
+</span><span class="hl-punctuation-bracket">{</span><span class="hl-error">
+    </span><span class="hl-variable">mdrop</span><span class="hl-error"> </span><span class="hl-operator">&lt;-</span><span class="hl-error"> </span><span class="hl-function">missing</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">drop</span><span class="hl-punctuation-bracket">)</span><span class="hl-error">
+    </span><span class="hl-variable">Narg</span><span class="hl-error"> </span><span class="hl-operator">&lt;-</span><span class="hl-error"> </span><span class="hl-function">nargs</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-error"> </span><span class="hl-operator">-</span><span class="hl-error"> </span><span class="hl-punctuation-bracket">(</span><span class="hl-operator">!</span><span class="hl-variable">mdrop</span><span class="hl-punctuation-bracket">)</span><span class="hl-error">
+    </span><span class="hl-variable">has.j</span><span class="hl-error"> </span><span class="hl-operator">&lt;-</span><span class="hl-error"> </span><span class="hl-operator">!</span><span class="hl-function">missing</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">j</span><span class="hl-punctuation-bracket">)</span><span class="hl-error">
+    </span><span class="hl-keyword-conditional">if</span><span class="hl-error"> </span><span class="hl-punctuation-bracket">(</span><span class="hl-operator">!</span><span class="hl-function">all</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">sys.call</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-error"> </span><span class="hl-operator">%in%</span><span class="hl-error"> </span><span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;&quot;</span><span class="hl-punctuation-delimiter">,</span><span class="hl-error"> </span><span class="hl-string">&quot;drop&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-error"> </span><span class="hl-operator">&amp;&amp;</span><span class="hl-error"> </span><span class="hl-operator">!</span><span class="hl-function">isS4</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-error"> 
+        </span><span class="hl-function">warning</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;named arguments other than &#39;drop&#39; are discouraged&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-error">
+    </span><span class="hl-keyword-conditional">if</span><span class="hl-error"> </span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">Narg</span><span class="hl-error"> </span><span class="hl-operator">&lt;</span><span class="hl-error"> </span><span class="hl-number">3L</span><span class="hl-punctuation-bracket">)</span><span class="hl-error"> </span><span class="hl-punctuation-bracket">{</span><span class="hl-error">
+      </span><span class="hl-operator">&lt;</span><span class="hl-error"> </span><span class="hl-constant-builtin">...</span><span class="hl-error"> </span><span class="hl-variable">snip</span><span class="hl-error"> </span><span class="hl-constant-builtin">...</span><span class="hl-error"> </span><span class="hl-operator">&gt;</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>This is made more complicated by the presence of the <code>drop</code>
+argument, so try to ignore that bit. What <code>R</code> actually does
+is ‘dispatches’ based on the number of args. Let’s see:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">f</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">y</span><span class="hl-punctuation-bracket">)</span> <span class="hl-function">nargs</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">rbind</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">f</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>     <span class="hl-comment">## nothing passed</span>
+      <span class="hl-function">f</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>    <span class="hl-comment">## single argument</span>
+      <span class="hl-function">f</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>   <span class="hl-comment">## argument + explicit missing</span>
+      <span class="hl-function">f</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-delimiter">,</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>    <span class="hl-comment">## both explicit missing</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>     [,1]
+[1,]    0
+[2,]    1
+[3,]    2
+[4,]    2</code></pre>
+</div>
+</div>
+<p>In other words, <code>nargs()</code> does not include
+<strong>implicitly missing</strong> arguments when it counts the number
+of arguments passed to the function.
+Notice that <code>nargs()</code> in <code>f()</code> returns zero
+(all arguments are implicitly missing), while <code>nargs()</code> in
+<code>f(,)</code> returns two (all arguments are explicitly missing;
+it’s as though we had really called <code>f(&lt;missing&gt;, &lt;missing&gt;)</code>).</p>
+<p>Okay, so we understand how <code>[.data.frame</code> can discriminate
+between <code>df[i]</code> and <code>df[i, ]</code>, because <code>nargs()</code> gives us
+a funny way to poke at that. Now, let’s look at the first
+branch, where <code>Nargs &lt; 3</code> – implying a <code>df[i]</code> call.</p>
+<p>From here on, we’re going to start walking line-by-line
+through the code in <code>[.data.frame</code>. Just for posterity,
+this is the version of <code>R</code> I’m running – it’s possible
+that <code>[.data.frame</code> might look slightly different on your
+computer:</p>
+<pre><code>Session info
+------------
+  
+setting  value                       
+version  R version 3.1.2 (2014-10-31)
+system   x86_64, darwin13.4.0        
+ui       RStudio (0.98.1091)         
+language (EN)                        
+collate  en_CA.UTF-8                 
+tz       America/Vancouver           </code></pre>
+<p>I’ll write my own comments above the code used for
+<code>[.data.frame</code>, explaining what’s going on each step of
+the way.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment">## This check implies the call is of the form</span>
+<span class="hl-comment">## `df[i]` or `df[i, drop = .`, so we want to do</span>
+<span class="hl-comment">## some kind of column subsetting.</span>
+<span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">Narg</span> <span class="hl-operator">&lt;</span> <span class="hl-number">3L</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  
+  <span class="hl-comment">## Ignore &#39;drop&#39; -- when doing single-element</span>
+  <span class="hl-comment">## subsetting, we always return a data.frame</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-operator">!</span><span class="hl-variable">mdrop</span><span class="hl-punctuation-bracket">)</span> 
+    <span class="hl-function">warning</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;&#39;drop&#39; argument will be ignored&quot;</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## If there was no `i` argument, implying a call</span>
+  <span class="hl-comment">## like `df[]`, just return `df`.</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">missing</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+    <span class="hl-keyword">return</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## If `i` is a matrix, convert `x` to a matrix</span>
+  <span class="hl-comment">## (!?) and then subset that matrix with `i`. I</span>
+  <span class="hl-comment">## still do not understand matrix subsetting of</span>
+  <span class="hl-comment">## data.frames (or matrix subsetting of</span>
+  <span class="hl-comment">## matrices, for that matter...)</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">is.matrix</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+    <span class="hl-keyword">return</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">as.matrix</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## Get the names, and ensure it&#39;s a character</span>
+  <span class="hl-comment">## vector</span>
+  <span class="hl-variable">nm</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">is.null</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+    <span class="hl-variable">nm</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">character</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## If i is not a character (ie, numeric or</span>
+  <span class="hl-comment">## logical subsetting...), AND one (or more) of</span>
+  <span class="hl-comment">## the names is NA...</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-operator">!</span><span class="hl-function">is.character</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-function">anyNA</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+    
+    <span class="hl-comment">## Replace the names with indices (1 to ncol(x))</span>
+    <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">seq_along</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+    
+    <span class="hl-comment">## Call the next method after `[.data.frame`. In</span>
+    <span class="hl-comment">## this case, that implies calling an internal</span>
+    <span class="hl-comment">## generic; this effectively amounts to calling</span>
+    <span class="hl-comment">## `as.list(x)[i]`, but this gets done in internal</span>
+    <span class="hl-comment">## C code (there is no `[.list` S3 method</span>
+    <span class="hl-comment">## registered). This is the joy of &#39;internal</span>
+    <span class="hl-comment">## generics&#39;! The intention of this code is likely</span>
+    <span class="hl-comment">## to avoid having to actually call `as.list(x)`,</span>
+    <span class="hl-comment">## which could force a deep copy.</span>
+    <span class="hl-comment">## </span>
+    <span class="hl-comment">## NB: As Hadley pointed out, this could simply</span>
+    <span class="hl-comment">## have been `.subset2()`, which would have been</span>
+    <span class="hl-comment">## more readable (and, in fact, is used in other</span>
+    <span class="hl-comment">## parts of this function anyway!)</span>
+    <span class="hl-variable">y</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">NextMethod</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;[&quot;</span><span class="hl-punctuation-bracket">)</span>
+    
+    <span class="hl-comment">## Get and validate the names</span>
+    <span class="hl-variable">cols</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">anyNA</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+      <span class="hl-function">stop</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;undefined columns selected&quot;</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-variable">cols</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">nm</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">]</span>
+  <span class="hl-punctuation-bracket">}</span>
+  <span class="hl-keyword-conditional">else</span> <span class="hl-punctuation-bracket">{</span>
+    
+    <span class="hl-comment">## Effectively the same as above, expect with</span>
+    <span class="hl-comment">## marginally different error checks. Seems like</span>
+    <span class="hl-comment">## this could have been consolidated...</span>
+    <span class="hl-variable">y</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">NextMethod</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;[&quot;</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-variable">cols</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-operator">!</span><span class="hl-function">is.null</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-function">anyNA</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+      <span class="hl-function">stop</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;undefined columns selected&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-punctuation-bracket">}</span>
+  
+  <span class="hl-comment">## Fix up column names</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">anyDuplicated</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+    <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">make.unique</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## Set &#39;automatic&#39;, &#39;compressed&#39; row names, and the </span>
+  <span class="hl-comment">## class for our return.</span>
+  <span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;row.names&quot;</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">.row_names_info</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">0L</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;class&quot;</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">oldClass</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword">return</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Although the dispatch was somewhat awkward, this mostly
+seems sane. There is a bit of code duplication and weirdness
+through calling <code>NextMethod(&quot;[&quot;)</code>, but it remains
+functional and understandable. Although terribly opaque,
+<code>NextMethod(&quot;[&quot;)</code> is the only way to get at that subsetting
+primitive past <code>[.data.frame</code> (as <code>[.list</code> does not exist),
+since <code>list</code> is not really an S3 class, just a <code>SEXP</code> type.</p>
+<p>Let’s move on! The next branch focuses on what happens if
+<code>i</code>, our row subetting bit, is missing:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment">## If `i` is missing, e.g. in x[, j]...</span>
+<span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">missing</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  
+  <span class="hl-comment">## For some reason, we provide a shortcut for when:</span>
+  <span class="hl-comment">##</span>
+  <span class="hl-comment">##   1. drop is TRUE,</span>
+  <span class="hl-comment">##   2. j is missing, and</span>
+  <span class="hl-comment">##   3. x is a one-column data.frame.</span>
+  <span class="hl-comment">##</span>
+  <span class="hl-comment">## This amounts to being a funky way of extracting</span>
+  <span class="hl-comment">## the first column from a single column data.frame,</span>
+  <span class="hl-comment">## but it seems odd to specialize for that case ...</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">drop</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-operator">!</span><span class="hl-variable">has.j</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">==</span> <span class="hl-number">1L</span><span class="hl-punctuation-bracket">)</span> 
+      <span class="hl-keyword">return</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">.subset2</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1L</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## Get names as non-null character vector.</span>
+  <span class="hl-variable">nm</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">is.null</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+      <span class="hl-variable">nm</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">character</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## Do some more weirdness, similar to before, where</span>
+  <span class="hl-comment">## we inline some awkward error handling over what is</span>
+  <span class="hl-comment">## really just a call to `.subset(x, j)`.</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">has.j</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-operator">!</span><span class="hl-function">is.character</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">j</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-function">anyNA</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+      <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">seq_along</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+      <span class="hl-variable">y</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">.subset</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">j</span><span class="hl-punctuation-bracket">)</span>
+      <span class="hl-variable">cols</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span>
+      <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">anyNA</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+          <span class="hl-function">stop</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;undefined columns selected&quot;</span><span class="hl-punctuation-bracket">)</span>
+      <span class="hl-variable">cols</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">nm</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">]</span>
+  <span class="hl-punctuation-bracket">}</span>
+  <span class="hl-keyword-conditional">else</span> <span class="hl-punctuation-bracket">{</span>
+      <span class="hl-variable">y</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">has.j</span><span class="hl-punctuation-bracket">)</span> 
+          <span class="hl-function">.subset</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">j</span><span class="hl-punctuation-bracket">)</span>
+      <span class="hl-keyword-conditional">else</span> <span class="hl-variable">x</span>
+      <span class="hl-variable">cols</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span>
+      <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">anyNA</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+          <span class="hl-function">stop</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;undefined columns selected&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-punctuation-bracket">}</span>
+  
+  <span class="hl-comment">## If, after subsetting, we have a single-column </span>
+  <span class="hl-comment">## data.frame then do another awkward early return.</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">drop</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">==</span> <span class="hl-number">1L</span><span class="hl-punctuation-bracket">)</span> 
+      <span class="hl-keyword">return</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">.subset2</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1L</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## Fix up names.</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">anyDuplicated</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+      <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">make.unique</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## Get the number of rows. Wait, why are we using </span>
+  <span class="hl-comment">## .row_names_info instead of just plain `nrow`? If</span>
+  <span class="hl-comment">## you look at how `nrow()` works for a `data.frame`,</span>
+  <span class="hl-comment">## you&#39;ll see...</span>
+  <span class="hl-comment">##</span>
+  <span class="hl-comment">##    nrow() </span>
+  <span class="hl-comment">##        -&gt; dim() </span>
+  <span class="hl-comment">##        -&gt; dim.data.frame()</span>
+  <span class="hl-comment">##        -&gt; .row_names_info(, 2L)</span>
+  <span class="hl-comment">##</span>
+  <span class="hl-comment">## so it is just a shortcut to that dispatch.</span>
+  <span class="hl-variable">nrow</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">.row_names_info</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">2L</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## For one-row data.frames, if drop is TRUE, try to </span>
+  <span class="hl-comment">## return the row as a vector, letting structure</span>
+  <span class="hl-comment">## handle coercion. Yuck!</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">drop</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-operator">!</span><span class="hl-variable">mdrop</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-variable">nrow</span> <span class="hl-operator">==</span> <span class="hl-number">1L</span><span class="hl-punctuation-bracket">)</span> 
+      <span class="hl-keyword">return</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">structure</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">class</span> <span class="hl-operator">=</span> <span class="hl-constant-builtin">NULL</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">row.names</span> <span class="hl-operator">=</span> <span class="hl-constant-builtin">NULL</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## Otherwise, set the class, row.names, and return.</span>
+  <span class="hl-keyword-conditional">else</span> <span class="hl-punctuation-bracket">{</span>
+      <span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;class&quot;</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">oldClass</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+      <span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;row.names&quot;</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">.row_names_info</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">0L</span><span class="hl-punctuation-bracket">)</span>
+      <span class="hl-keyword">return</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-punctuation-bracket">}</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Phew! We’ve now seen the dispatches for:</p>
+<ol type="1">
+<li><code>df[i]</code>; ie, column subsetting, and</li>
+<li><code>df[, j]</code>, ie, column subsetting with <code>i</code> missing.</li>
+</ol>
+<p>Now let’s get to the <em>really</em> fun stuff. Now, we need to
+see how row subsetting, and potentially column subsetting,
+gets performed.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment">## Let&#39;s make a &#39;copy&#39; of &#39;x&#39; and call it &#39;xx&#39;, because</span>
+<span class="hl-comment">## we&#39;re going to start mutating that object. Note that</span>
+<span class="hl-comment">## this should be a shallow copy (ie, we are just</span>
+<span class="hl-comment">## placing a new reference to the data structure</span>
+<span class="hl-comment">## pointed to by `x`, called `xx`)</span>
+<span class="hl-variable">xx</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">x</span>
+<span class="hl-variable">cols</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xx</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment">## Replace x with a list of length x, containing the </span>
+<span class="hl-comment">## same attributes of `xx`. Really, this copies _all_ </span>
+<span class="hl-comment">## attributes from `xx` to `x`.</span>
+<span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">vector</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;list&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">.Internal</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">copyDFattr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xx</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment">## And then, now that we&#39;ve copied all of the</span>
+<span class="hl-comment">## attributes, let&#39;s go ahead and clear out the</span>
+<span class="hl-comment">## data.frame specific ones, because ... I guess we</span>
+<span class="hl-comment">## need to refresh them later?</span>
+<span class="hl-function">oldClass</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;row.names&quot;</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-constant-builtin">NULL</span>
+
+<span class="hl-comment">## If `j` was specified (ie, this is `df[i, j]`)...</span>
+<span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">has.j</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  
+  <span class="hl-comment">## Get names as character</span>
+  <span class="hl-variable">nm</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">is.null</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+    <span class="hl-variable">nm</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">character</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## If any names are NA, reset the names as integers</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-operator">!</span><span class="hl-function">is.character</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">j</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-function">anyNA</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+    <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">seq_along</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## Oh! Now you know! We removed the class from `x` so</span>
+  <span class="hl-comment">## that we could use `[`, and get back at that</span>
+  <span class="hl-comment">## `[.list` primitive hiding in the C sources. So</span>
+  <span class="hl-comment">## this is where we do column subsetting. This is</span>
+  <span class="hl-comment">## still weird as heck though, since we&#39;re subsetting</span>
+  <span class="hl-comment">## an _empty list_; ie, list whose elements are just</span>
+  <span class="hl-comment">## NULL. I guess this is a way of getting the names</span>
+  <span class="hl-comment">## of x in an appropriate order?</span>
+  <span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">x</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">j</span><span class="hl-punctuation-bracket">]</span>
+  
+  <span class="hl-comment">## Some more unreadable nonsense handling the special</span>
+  <span class="hl-comment">## case of drop being true, and `x` being a length </span>
+  <span class="hl-comment">## one vector.</span>
+  <span class="hl-variable">cols</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">drop</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">==</span> <span class="hl-number">1L</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+    
+    <span class="hl-comment">## Note that, within this branch, we no longer care</span>
+    <span class="hl-comment">## what `x` is. So we just used that as some weird</span>
+    <span class="hl-comment">## proxy subsetting object; now we go back to `xx`</span>
+    <span class="hl-comment">## (which is the orginal `x` -- remmber how we</span>
+    <span class="hl-comment">## copied it? Why on earth is this code so</span>
+    <span class="hl-comment">## convoluted?)</span>
+    <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">is.character</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+      <span class="hl-variable">rows</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xx</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;row.names&quot;</span><span class="hl-punctuation-bracket">)</span>
+      <span class="hl-variable">i</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">pmatch</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">rows</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">duplicates.ok</span> <span class="hl-operator">=</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-punctuation-bracket">}</span>
+    <span class="hl-variable">xj</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">.subset2</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">.subset</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xx</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">j</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1L</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-keyword">return</span><span class="hl-punctuation-bracket">(</span><span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">dim</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xj</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">!=</span> <span class="hl-number">2L</span><span class="hl-punctuation-bracket">)</span> <span class="hl-variable">xj</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]</span>
+           <span class="hl-keyword-conditional">else</span> <span class="hl-variable">xj</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">i</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">drop</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">]</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-punctuation-bracket">}</span>
+  
+  <span class="hl-comment">## More error checking + &#39;fixing up&#39; of names and</span>
+  <span class="hl-comment">## such.</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">anyNA</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+    <span class="hl-function">stop</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;undefined columns selected&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-operator">!</span><span class="hl-function">is.null</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nm</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> 
+    <span class="hl-variable">cols</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">nm</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">cols</span><span class="hl-punctuation-bracket">]</span>
+  
+  <span class="hl-comment">## Get some index vectors, so that we can handle the </span>
+  <span class="hl-comment">## column re-organizing / subsetting later.</span>
+  <span class="hl-variable">nxx</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">structure</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">seq_along</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xx</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">names</span> <span class="hl-operator">=</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xx</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment">## This vector governs the column indices, which we </span>
+  <span class="hl-comment">## will see are used later when copying from `xx` </span>
+  <span class="hl-comment">## back into `x`.</span>
+  <span class="hl-variable">sxx</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">match</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">nxx</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">j</span><span class="hl-punctuation-bracket">]</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">seq_along</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xx</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment">## When `j` is not supplied, this implies we want all </span>
+<span class="hl-comment">## columns without re-ordering -- so just take the</span>
+<span class="hl-comment">## indices from 1 to length(x).</span>
+<span class="hl-variable">else</span> <span class="hl-variable">sxx</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">seq_along</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment">## Okay, now let&#39;s look at row subsetting.</span>
+<span class="hl-variable">rows</span> <span class="hl-operator">&lt;-</span> <span class="hl-constant-builtin">NULL</span>
+
+<span class="hl-comment">## If `i` is a character vector, figure out the indices</span>
+<span class="hl-comment">## by matching `i` to the row.names of `xx`. (Not `x`</span>
+<span class="hl-comment">## -- remember, we decided to turn that into a `list`</span>
+<span class="hl-comment">## to get at the `[` primitive)</span>
+<span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">is.character</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  
+  <span class="hl-comment">## Directly access the attribute, to avoid dispatch /</span>
+  <span class="hl-comment">## other ugliness in `rownames()`, or `row.names()`.</span>
+  <span class="hl-variable">rows</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xx</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;row.names&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">i</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">pmatch</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">i</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">rows</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">duplicates.ok</span> <span class="hl-operator">=</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment">## For each vector in `x`, our empty list...</span>
+<span class="hl-keyword-repeat">for</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">j</span> <span class="hl-keyword">in</span> <span class="hl-function">seq_along</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  
+  <span class="hl-comment">## Figure out the vector in `xx` that we want to put</span>
+  <span class="hl-comment">## at the `j`th column.</span>
+  <span class="hl-variable">xj</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">xx</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">sxx</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">j</span><span class="hl-punctuation-bracket">]</span><span class="hl-punctuation-bracket">]]</span>
+  
+  <span class="hl-comment">## If xj is not a 2D object (e.g. a matrix), then</span>
+  <span class="hl-comment">## just mash it into x[[j]] (subsetting with `i` --</span>
+  <span class="hl-comment">## there&#39;s the row subsetting kicking in!) Also,</span>
+  <span class="hl-comment">## implicitly respect the `drop` attribute here.</span>
+  <span class="hl-comment">## </span>
+  <span class="hl-comment">## Note that we&#39;re now populating `x`, our &#39;output&#39; </span>
+  <span class="hl-comment">## data.frame, with elements of `xx`. So very</span>
+  <span class="hl-comment">## roundabout!</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">dim</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">xj</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">!=</span> <span class="hl-number">2L</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-variable">x</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">j</span><span class="hl-punctuation-bracket">]]</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">xj</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]</span>
+  
+  <span class="hl-comment">## Otherwise, call the same function, but with `drop`</span>
+  <span class="hl-comment">## explicitly as FALSE (ignoring if it was set TRUE </span>
+  <span class="hl-comment">## earlier). This way, we can stuff matrices (or</span>
+  <span class="hl-comment">## other data.frames!) in without dropping</span>
+  <span class="hl-comment">## attributes.</span>
+  <span class="hl-keyword-conditional">else</span>
+    <span class="hl-variable">x</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">j</span><span class="hl-punctuation-bracket">]]</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">xj</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">i</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">drop</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">]</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Phew! I feel dizzy. Do you? We’re actually not quite done –
+there are two more branches of code dealing with more messy
+<code>row.names</code> stuff, which isn’t worth going into.
+Overall, the code itself is
+pretty unreadable (one has to slow down and think to have
+a hope of understanding of what’s going on).</p>
+<p>What about performance? Surprisingly, there is nothing really
+egregiously bad – the main culprit is the use of temporaries,
+alongside many calls to <code>[</code>. Instead, there is just a lot
+of awkward error handling, alongside some somewhat questionable
+methodology for performing the subsetting.
+However, given that this is
+implemented as a primitive (and <code>R</code> has gotten better about
+performing shallow copies when appropriate) there aren’t
+too many needless allocations. And, it’s fairly easy to imagine
+this having evolved over <code>R</code>’s lifetime to something that was
+once cute and tidy to something that has had to remain backwards
+compatible as <code>R</code> evolved.</p>
+<p>That said, there’s nothing stopping us from implementing
+the same functionality in a much more sane manner, so let’s
+try doing this ourselves in <code>Rcpp</code>. Of course, having the same
+amount of flexibility will be tough, but let’s see what
+we get specifically for an integer-integer subsetting case.
+One could imagine implementing similar functionality for
+different pairs of indexing, or forcing a final dispatch to
+the integer-integer case.</p>
+<p>This will be a slightly over simplified implementation that:</p>
+<ol type="1">
+<li>Neglects most error checking,</li>
+<li>Only allows for integer vector subsetting,</li>
+<li>Only allows subsetting for four of the atomic types
+(numeric, integer, logical, string),</li>
+<li>Ignores <code>row.names</code>, and</li>
+<li>Never drops.</li>
+</ol>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">#include</span> <span class="hl-string">&lt;Rcpp.h&gt;</span>
+<span class="hl-keyword">using</span> <span class="hl-keyword">namespace</span> <span class="hl-variable">Rcpp</span><span class="hl-delimiter">;</span>
+
+<span class="hl-comment">// [[Rcpp::export]]</span>
+<span class="hl-type">SEXP</span> <span class="hl-function">subset_df</span>(<span class="hl-type">SEXP</span> <span class="hl-variable">x</span>,
+               <span class="hl-type">IntegerVector</span> <span class="hl-variable">row_indices</span>,
+               <span class="hl-type">IntegerVector</span> <span class="hl-variable">column_indices</span>) {
+                 
+  <span class="hl-comment">// Get some useful variables</span>
+  <span class="hl-comment">// (lengths of index vectors)</span>
+  <span class="hl-type">int</span> <span class="hl-variable">column_indices_n</span> <span class="hl-operator">=</span> <span class="hl-variable">column_indices</span><span class="hl-delimiter">.</span><span class="hl-function">size</span>()<span class="hl-delimiter">;</span>
+  <span class="hl-type">int</span> <span class="hl-variable">row_indices_n</span> <span class="hl-operator">=</span> <span class="hl-variable">row_indices</span><span class="hl-delimiter">.</span><span class="hl-function">size</span>()<span class="hl-delimiter">;</span>
+  
+  <span class="hl-comment">// Translate from R to C indices.</span>
+  <span class="hl-comment">// This could be optimized...</span>
+  <span class="hl-variable">row_indices</span> <span class="hl-operator">=</span> <span class="hl-variable">row_indices</span> <span class="hl-operator">-</span> <span class="hl-number">1</span><span class="hl-delimiter">;</span>
+  <span class="hl-variable">column_indices</span> <span class="hl-operator">=</span> <span class="hl-variable">column_indices</span> <span class="hl-operator">-</span> <span class="hl-number">1</span><span class="hl-delimiter">;</span>
+
+  <span class="hl-comment">// Allocate the output &#39;data.frame&#39;.</span>
+  <span class="hl-type">List</span> <span class="hl-variable">output</span> <span class="hl-operator">=</span> <span class="hl-function">no_init</span>(<span class="hl-variable">column_indices_n</span>)<span class="hl-delimiter">;</span>
+
+  <span class="hl-comment">// Set the names, based on the names of &#39;x&#39;.</span>
+  <span class="hl-comment">// We&#39;ll assume it has names.</span>
+  <span class="hl-type">CharacterVector</span> <span class="hl-variable">x_names</span> <span class="hl-operator">=</span>
+    <span class="hl-function">as</span><span class="hl-operator">&lt;</span><span class="hl-type">CharacterVector</span><span class="hl-operator">&gt;</span>(<span class="hl-function">Rf_getAttrib</span>(<span class="hl-variable">x</span>, <span class="hl-variable">R_NamesSymbol</span>))<span class="hl-delimiter">;</span>
+
+  <span class="hl-comment">// Use Rcpp&#39;s sugar subsetting to subset names.</span>
+  <span class="hl-variable">output</span><span class="hl-delimiter">.</span><span class="hl-function">attr</span>(<span class="hl-string">&quot;names&quot;</span>) <span class="hl-operator">=</span> <span class="hl-variable">x_names</span>[<span class="hl-variable">column_indices</span>]<span class="hl-delimiter">;</span>
+
+  <span class="hl-comment">// Loop and fill!</span>
+  <span class="hl-keyword">for</span> (<span class="hl-type">int</span> <span class="hl-variable">j</span> <span class="hl-operator">=</span> <span class="hl-number">0</span><span class="hl-delimiter">;</span> <span class="hl-variable">j</span> <span class="hl-operator">&lt;</span> <span class="hl-variable">column_indices_n</span><span class="hl-delimiter">;</span> <span class="hl-operator">++</span><span class="hl-variable">j</span>)
+  {
+    <span class="hl-comment">// Get the j&#39;th element of &#39;x&#39;. We don&#39;t need to</span>
+    <span class="hl-comment">// PROTECT it since it&#39;s implicitly protected as a</span>
+    <span class="hl-comment">// child of &#39;x&#39;.</span>
+    <span class="hl-type">SEXP</span> <span class="hl-variable">element</span> <span class="hl-operator">=</span> <span class="hl-function">VECTOR_ELT</span>(<span class="hl-variable">x</span>, <span class="hl-variable">column_indices</span>[<span class="hl-variable">j</span>])<span class="hl-delimiter">;</span>
+
+    <span class="hl-comment">// Get the &#39;rows&#39; for that vector, and fill.</span>
+    <span class="hl-type">SEXP</span> <span class="hl-variable">vec</span> <span class="hl-operator">=</span> <span class="hl-function">PROTECT</span>(
+      <span class="hl-function">Rf_allocVector</span>(<span class="hl-function">TYPEOF</span>(<span class="hl-variable">element</span>), <span class="hl-variable">row_indices_n</span>)
+    )<span class="hl-delimiter">;</span>
+    
+    <span class="hl-keyword">for</span> (<span class="hl-type">int</span> <span class="hl-variable">i</span> <span class="hl-operator">=</span> <span class="hl-number">0</span><span class="hl-delimiter">;</span> <span class="hl-variable">i</span> <span class="hl-operator">&lt;</span> <span class="hl-variable">row_indices_n</span><span class="hl-delimiter">;</span> <span class="hl-operator">++</span><span class="hl-variable">i</span>)
+    {
+      <span class="hl-comment">// Copying vectors is a pain in the butt, because</span>
+      <span class="hl-comment">// we need to know the actual type underneath the</span>
+      <span class="hl-comment">// SEXP. I&#39;ll just handle a couple of the main</span>
+      <span class="hl-comment">// types. One could imagine simplifying this with</span>
+      <span class="hl-comment">// some macro magic...</span>
+      <span class="hl-keyword">switch</span> (<span class="hl-function">TYPEOF</span>(<span class="hl-variable">vec</span>))
+      {
+      <span class="hl-keyword">case</span> <span class="hl-constant">REALSXP</span>:
+        <span class="hl-function">REAL</span>(<span class="hl-variable">vec</span>)[<span class="hl-variable">i</span>] <span class="hl-operator">=</span>
+          <span class="hl-function">REAL</span>(<span class="hl-variable">element</span>)[<span class="hl-variable">row_indices</span>[<span class="hl-variable">i</span>]]<span class="hl-delimiter">;</span>
+        <span class="hl-keyword">break</span><span class="hl-delimiter">;</span>
+      <span class="hl-keyword">case</span> <span class="hl-constant">INTSXP</span>:
+      <span class="hl-keyword">case</span> <span class="hl-constant">LGLSXP</span>:
+        <span class="hl-function">INTEGER</span>(<span class="hl-variable">vec</span>)[<span class="hl-variable">i</span>] <span class="hl-operator">=</span>
+          <span class="hl-function">INTEGER</span>(<span class="hl-variable">element</span>)[<span class="hl-variable">row_indices</span>[<span class="hl-variable">i</span>]]<span class="hl-delimiter">;</span>
+        <span class="hl-keyword">break</span><span class="hl-delimiter">;</span>
+      <span class="hl-keyword">case</span> <span class="hl-constant">STRSXP</span>:
+        <span class="hl-function">SET_STRING_ELT</span>(<span class="hl-variable">vec</span>, <span class="hl-variable">i</span>,
+          <span class="hl-function">STRING_ELT</span>(<span class="hl-variable">element</span>, <span class="hl-variable">row_indices</span>[<span class="hl-variable">i</span>]))<span class="hl-delimiter">;</span>
+        <span class="hl-keyword">break</span><span class="hl-delimiter">;</span>
+      }
+    }
+    
+    <span class="hl-comment">// Don&#39;t need to protect &#39;vec&#39; anymore</span>
+    <span class="hl-function">UNPROTECT</span>(<span class="hl-number">1</span>)<span class="hl-delimiter">;</span>
+
+    <span class="hl-comment">// And make sure the output list now</span>
+    <span class="hl-comment">// refers to that vector!</span>
+    <span class="hl-function">SET_VECTOR_ELT</span>(<span class="hl-variable">output</span>, <span class="hl-variable">j</span>, <span class="hl-variable">vec</span>)<span class="hl-delimiter">;</span>
+  }
+  
+  <span class="hl-comment">// Finally, copy the attributes of `x` to `output`...</span>
+  <span class="hl-function">Rf_copyMostAttrib</span>(<span class="hl-variable">x</span>, <span class="hl-variable">output</span>)<span class="hl-delimiter">;</span>
+
+  <span class="hl-comment">// ... but set the row names manually. Note that this</span>
+  <span class="hl-comment">// is the secret method for creating &#39;compact&#39; row</span>
+  <span class="hl-comment">// names, whereby internally R stores the &#39;empty&#39; row</span>
+  <span class="hl-comment">// names object as &#39;c(NA_integer_, -&lt;nrow&gt;)&#39;.</span>
+  <span class="hl-function">Rf_setAttrib</span>(<span class="hl-variable">output</span>, <span class="hl-variable">R_RowNamesSymbol</span>,
+    <span class="hl-type">IntegerVector</span>::<span class="hl-function">create</span>(<span class="hl-constant">NA_INTEGER</span>, <span class="hl-operator">-</span><span class="hl-variable">row_indices_n</span>))<span class="hl-delimiter">;</span>
+
+  <span class="hl-keyword">return</span> <span class="hl-variable">output</span><span class="hl-delimiter">;</span>
+
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Let’s see if it works. It should behave identically to
+<code>df[i, j, drop = FALSE]</code>, for some subset of arguments.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">df</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">data.frame</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-variable-parameter">x</span> <span class="hl-operator">=</span> <span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">5</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">y</span> <span class="hl-operator">=</span> <span class="hl-variable">letters</span><span class="hl-punctuation-bracket">[</span><span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">5</span><span class="hl-punctuation-bracket">]</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">z</span> <span class="hl-operator">=</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-boolean">TRUE</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">stringsAsFactors</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span>
+<span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">subset_df</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">df</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">3</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">2</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  x y
+1 1 a
+2 2 b
+3 3 c</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">subset_df</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">df</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">2</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">5</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">3</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  x     z
+1 1  TRUE
+2 2 FALSE
+3 5 FALSE</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">all.equal</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-function">subset_df</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">df</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">2</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">5</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">3</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable">df</span><span class="hl-punctuation-bracket">[</span><span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">2</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">5</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">3</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">drop</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">]</span>
+<span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;Attributes: &lt; Component \&quot;row.names\&quot;: Mean relative difference: 0.6666667 &gt;&quot;</code></pre>
+</div>
+</div>
+<p>It looks identical, barring the difference with <code>row.names</code>,
+which we have explicitly decided to avoid.</p>
+<p>What about performance? Note that I am somewhat intentionally
+cheating because I don’t have any performance hit in
+generating and populating the <code>row.names</code> attribute – but
+how much does it really matter?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">library</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;microbenchmark&quot;</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-variable">df</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">data.frame</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-variable-parameter">x</span> <span class="hl-operator">=</span> <span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">1E2</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">y</span> <span class="hl-operator">=</span> <span class="hl-function">sample</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">letters</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1E2</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-function">microbenchmark</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-variable-parameter">R</span> <span class="hl-operator">=</span> <span class="hl-variable">df</span><span class="hl-punctuation-bracket">[</span><span class="hl-number">5</span><span class="hl-operator">:</span><span class="hl-number">10</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">2</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">drop</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">]</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">Cpp</span> <span class="hl-operator">=</span> <span class="hl-function">subset_df</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">df</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">5</span><span class="hl-operator">:</span><span class="hl-number">10</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">2</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Unit: nanoseconds
+ expr  min      lq     mean  median    uq   max neval
+    R 9635 10106.5 11090.09 11029.0 11316 36859   100
+  Cpp  779   943.0  1146.77  1045.5  1189 10660   100</code></pre>
+</div>
+</div>
+<p>Yuck! <code>R</code> is really, really slow when it comes to taking
+small subsets of a large vector, or at least much slower
+than it should be. (For some more musing on this topic,
+see <a href="http://adv-r.had.co.nz/Performance.html">Extracting a single value from a data frame</a>
+in Hadley’s <a href="http://adv-r.had.co.nz/"><code>Advanced R</code></a> book.)
+This is almost certainly due to the messy handling required
+in generating and validating the <code>row.names</code> attribute,
+as well as checking and handling of duplicate names.</p>
+<p>However, we get these huge gains because:</p>
+<ol type="1">
+<li><p>We avoid allocating a bunch of (small, but temporary
+and unneeded) objects at the <code>R</code> level,</p>
+</li>
+<li><p>We avoid the excessive branching associated with the
+<code>drop</code> argument,</p>
+</li>
+<li><p>We avoid unnecessary, repeated dispatches through <code>[</code>
+and directly access the memory we want to use –
+also permitting the compiler to make some optimizations
+as necessary,</p>
+<p>More than performance, though, what really counts is that,
+when uncommented, <code>R</code>’s implementation of <code>[.data.frame</code>
+is pretty unreadable. You can <a href="https://github.com/wch/r-source/blob/c89a5896ebd1d16f7fea88f1a7f3238b774e27ba/src/library/base/R/dataframe.R#L536-L685">read the code online</a>,
+which even comes with some (albeit bare) comments. It seems
+unfortunate that <code>R</code> strips comments out of code included in
+<code>base</code> (and other packages), since they would be enormously
+useful for understanding what’s going on. (Not the mention
+the rather surprising formatting style…)</p>
+</li>
+</ol>
+<p>In the end, what we see is that <code>[.data.frame</code> is really just
+some calls to <code>[</code> (as a primitive dispatching to the internal,
+non-data.frame implementation), <code>.subset()</code>, and <code>.subset2()</code>.
+You can see such a simplified implementation in
+<a href="https://github.com/hadley/dplyr/blob/366fa198c46084957f8a756c70263e23ea2a3118/R/tbl-df.r#L114-L146">dplyr</a>
+– note the much more relatively clean
+implementation that arises when the messiness of <code>drop</code> and
+<code>row.names</code> is avoided!</p>
+<p>For some finishing remarks – one of the guiding tenants of
+<code>C++</code> is:</p>
+<blockquote>
+<p>You don’t pay for what you don’t use.</p>
+</blockquote>
+<p>and this is a very nice thing to keep in mind when implementing
+functions and defining interfaces. It’s useful to contrain
+interfaces when possible, as it allows you to design your
+data structures in such a way that the unnecessary cruft only
+exists when it is actually needed.
+Unfortunately, this is very often not true in <code>R</code>, and
+especially <code>[.data.frame</code>, where every call forces you to
+check the hoops of <code>row.names</code>, <code>drop</code>, and uniqueness of
+<code>names</code>, whether you care or not. Of course, the
+priorities of <code>R</code> and <code>C++</code> differ greatly, but it is an
+important thing to keep in mind when attempting to write
+performant <code>R</code> code.</p>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

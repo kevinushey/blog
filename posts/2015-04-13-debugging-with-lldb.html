@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2015-04-13">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-04-13-debugging-with-lldb.html">
+<title>Debugging with LLDB – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Debugging with LLDB</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">April 13, 2015</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>We talked about
+<a href="2015-04-05-debugging-with-valgrind.html">debugging with valgrind</a>
+last time, and saw how we can catch an insidious kind
+of memory usage error called a segfault with its
+<code>memcheck</code> tool.</p>
+<p>However, some were quick to comment that <code>valgrind</code>
+isn’t the best tool for diagnosing segfaults. This is
+true – using <code>valgrind</code> to figure out what’s causing a
+segfault is somewhat like using a giant fishnet to
+catch a single large-mouth bass. What you really
+want is a nice, flexible fishing rod, some powerful
+fishing line and some especially tasty worms.
+<code>valgrind</code> is actually doing much more than just
+looking for invalid memory accesses; it’s also tracking
+memory use to record leaks, use of uninitialized
+memory, and more – all very expensive operations, and
+operations that might not be of primary interest when
+you’re just tracking down a crash.</p>
+<p>There are two more ‘targetted’ debuggers, <code>gdb</code> and
+<code>lldb</code>, which become much more useful when you need to:</p>
+<ol type="1">
+<li><p>Walk through C / C++ code execution one line, or
+block, at a time,</p>
+</li>
+<li><p>Run a script and have it immediately ‘break’ (stop
+execution) when the segfault is encountered,
+thereby allowing you to inspect the current state
+of variables, the stack, and otherwise – giving you
+the ability to <strong>interactively</strong> investigate what’s
+going on at the time of the segfault.</p>
+</li>
+</ol>
+<p>This post will be a brief introduction to <code>lldb</code> as
+used on OS X; what you learn here will (mostly) be
+applicable to <code>gdb</code> on UNIX-alikes as well – they
+perform essentially the same function, although <code>lldb</code>
+is somewhat behind <code>gdb</code> in terms of advanced features.</p>
+<p>If you’re running on Linux, you can either try
+installing <code>lldb</code> yourself
+(<code>sudo apt-get install lldb</code>),
+or just using <code>gdb</code> – <code>lldb</code> intentionally
+copies <code>gdb</code>’s interface for many common commands,
+although <code>lldb</code> chooses to be verbose for most commands
+(and considers the <code>gdb</code>-type interface as ‘shortcuts’).</p>
+<section id="training-wheels" class="section level2">
+<h2 class="anchored" data-anchor-id="training-wheels">Training Wheels</h2>
+<p>First, let’s try starting R with <code>lldb</code> ‘attached’ –
+that is, with <code>lldb</code> monitoring the R process and
+watching to see if it tries to do anything naughty.
+It’s similar to what we used for <code>valgrind</code> – let’s
+try:</p>
+<pre><code>R -d lldb</code></pre>
+<p>You should see something like:</p>
+<pre><code>kevin:~$ /usr/bin/R -d lldb
+(lldb) target create &quot;/Library/Frameworks/R.framework/Resources/bin/exec/R&quot;
+Current executable set to &#39;/Library/Frameworks/R.framework/Resources/bin/exec/R&#39; (x86_64).
+(lldb) |</code></pre>
+<p>You’ll notice one difference between the previous post
+– we aren’t immediately bounced into R; instead, we
+are planted into an <code>lldb</code> REPL – with <code>(lldb)</code> as
+the prompt showing that. This allows us to set up how
+we want <code>lldb</code> to handle this current R process; but
+let’s instead just jump into R. We can do this by
+calling <code>run</code>. You should see something like:</p>
+<pre><code>(lldb) run
+Process 3158 launched: &#39;/Library/Frameworks/R.framework/Resources/bin/exec/R&#39; (x86_64)
+
+R Under development (unstable) (2015-04-05 r68149) -- &quot;Unsuffered Consequences&quot;
+Copyright (C) 2015 The R Foundation for Statistical Computing
+Platform: x86_64-apple-darwin14.1.0 (64-bit)
+
+R is free software and comes with ABSOLUTELY NO WARRANTY.
+You are welcome to redistribute it under certain conditions.
+Type &#39;license()&#39; or &#39;licence()&#39; for distribution details.
+
+  Natural language support but running in an English locale
+
+R is a collaborative project with many contributors.
+Type &#39;contributors()&#39; for more information and
+&#39;citation()&#39; on how to cite R or R packages in publications.
+
+Type &#39;demo()&#39; for some demos, &#39;help()&#39; for on-line help, or
+&#39;help.start()&#39; for an HTML browser interface to help.
+Type &#39;q()&#39; to quit R.
+
+&gt;</code></pre>
+<p>And you are now in your regular old R console, and can
+run things as per usual.</p>
+<p>Now, let’s start breaking things. We’ll use <code>Rcpp</code> to
+cause a segfault, by writing to an invalid index again.
+We’ll do the same thing we did last time – write out
+of bounds in a <code>Rcpp::NumericVector</code>:</p>
+<pre><code>Rcpp::cppFunction(&quot;
+  SEXP ouch() {
+    NumericVector x;
+    x[1000000] = 1;
+    return x;
+  }
+&quot;)</code></pre>
+<p>If you then call the <code>ouch()</code> function, you <em>should</em>
+have <code>lldb</code> immediately plop you down right where the
+failure happened.</p>
+<p>(Side note: ironically, trying to ‘reproduce’ this
+later, I was unable to get this function to segfault
+within <code>lldb</code>, while <code>valgrind</code> still reported an
+invalid write (even if it didn’t segfault). This is
+why, when it comes to debugging C / C++ bugs, you
+really need a wide arsenal of tools! Or, you might even
+need, for example):</p>
+<pre><code>repeat { ouch() }</code></pre>
+<p>to <strong>really</strong> get R to throw up.</p>
+<p>Back to our main scheduled program – what do we see
+when <code>lldb</code> stops execution?</p>
+<pre><code>rep&gt; repeat { ouch() }
+Process 16065 stopped
+* thread #1: tid = 0x19671, 0x0000000108ff6344 sourceCpp_75751.so`ouch() + 244 at file3ec153baf7b0.cpp:9, queue = &#39;com.apple.main-thread&#39;, stop reason = EXC_BAD_ACCESS (code=1, address=0x10e111cd8)
+    frame #0: 0x0000000108ff6344 sourceCpp_75751.so`ouch() + 244 at file3ec153baf7b0.cpp:9
+   6   	
+   7   	      SEXP ouch() {
+   8   	        NumericVector x;
+-&gt; 9   	        x[10000000] = 1;
+   10  	        return x;
+   11  	      }
+   12  	 </code></pre>
+<p>Isn’t that nice? The output shows us exactly where the
+error happened, but instead of the stack trace dumped
+by <code>valgrind</code>, we are now actually plopped back into
+the <code>lldb</code> REPL, and can now examine what each of the
+various executing threads and frames look like. To get
+the similar stack trace that we saw from <code>valgrind</code>, we
+can call <code>bt</code> or <code>thread backtrace</code>. This will show us
+the ‘stack trace’, or the layers of executing function
+calls, that lead us to the segfault:</p>
+<pre><code>(lldb) bt
+* thread #1: tid = 0x19671, 0x0000000108ff6344 sourceCpp_75751.so`ouch() + 244 at file3ec153baf7b0.cpp:9, queue = &#39;com.apple.main-thread&#39;, stop reason = EXC_BAD_ACCESS (code=1, address=0x10e111cd8)
+  * frame #0: 0x0000000108ff6344 sourceCpp_75751.so`ouch() + 244 at file3ec153baf7b0.cpp:9
+    frame #1: 0x0000000108ff6414 sourceCpp_75751.so`::sourceCpp_64335_ouch() + 116 at file3ec153baf7b0.cpp:22
+    frame #2: 0x000000010007e5e7 libR.dylib`do_dotcall(call=0x0000000108393a38, op=&lt;unavailable&gt;, args=&lt;unavailable&gt;, env=&lt;unavailable&gt;) + 327 at dotcode.c:1251
+    frame #3: 0x00000001000a9f2c libR.dylib`Rf_eval(e=0x0000000108393a38, rho=0x00000001094c6920) + 988 at eval.c:655
+    frame #4: 0x00000001001008e8 libR.dylib`Rf_applyClosure(call=0x00000001094c6f40, op=0x000000010839f2e0, arglist=&lt;unavailable&gt;, rho=0x0000000109043958, suppliedvars=&lt;unavailable&gt;) + 1400 at eval.c:1039
+    frame #5: 0x00000001000aa067 libR.dylib`Rf_eval(e=0x00000001094c6f40, rho=0x0000000109043958) + 1303 at eval.c:674
+    frame #6: 0x0000000100103813 libR.dylib`do_begin(call=0x00000001094c6ed0, op=0x0000000109018b78, args=&lt;unavailable&gt;, rho=0x0000000109043958) + 451 at eval.c:1716
+    frame #7: 0x00000001000aa15e libR.dylib`Rf_eval(e=&lt;unavailable&gt;, rho=0x0000000109043958) + 1550 at eval.c:627
+    frame #8: 0x00000001001035ec libR.dylib`do_repeat(call=&lt;unavailable&gt;, op=&lt;unavailable&gt;, args=&lt;unavailable&gt;, rho=0x0000000109043958) + 220 at eval.c:1682
+    frame #9: 0x00000001000aa15e libR.dylib`Rf_eval(e=&lt;unavailable&gt;, rho=0x0000000109043958) + 1550 at eval.c:627
+    frame #10: 0x000000010013528f libR.dylib`Rf_ReplIteration(rho=0x0000000109043958, savestack=&lt;unavailable&gt;, browselevel=&lt;unavailable&gt;, state=0x00007fff5fbfe6d0) + 799 at main.c:258
+    frame #11: 0x0000000100136733 libR.dylib`run_Rmainloop [inlined] R_ReplConsole(rho=0x0000000109043958, savestack=int at scalar, browselevel=int at scalar) + 97 at main.c:308
+    frame #12: 0x00000001001366d2 libR.dylib`run_Rmainloop + 98 at main.c:1002
+    frame #13: 0x0000000100000f3b R`main(ac=&lt;unavailable&gt;, av=&lt;unavailable&gt;) + 27 at Rmain.c:29
+    frame #14: 0x00007fff8ad055c9 libdyld.dylib`start + 1
+    frame #15: 0x00007fff8ad055c9 libdyld.dylib`start + 1</code></pre>
+<p>It’s kind of interesting to see how many layers of
+evaluation there are, until we actually touch the
+function exported by our <code>cppFunction()</code> call. However,
+just like with <code>valgrind</code>, we have information + line
+numbers on exactly where things went wrong.</p>
+<p>That gives us the birds-eye overview of how
+<code>lldb</code> can be used:</p>
+<ol type="1">
+<li>Use <code>R -d lldb</code> to launch R with <code>lldb</code> attached,</li>
+<li>Use <code>run</code> to start the R process,</li>
+<li>Execute some code that triggers the segfault.</li>
+</ol>
+</section>
+<section id="learning-to-drive" class="section level2">
+<h2 class="anchored" data-anchor-id="learning-to-drive">Learning to Drive</h2>
+<p>Now, let’s explore what is probably the primary use of
+<code>lldb</code> – setting breakpoints. Sometimes, we want to be
+able to just stop code execution at arbitrary lines of
+code, and inspect what’s going on. We do this by setting
+breakpoints either on the file + line number, or the
+function name itself. I’ll focus on the second version.</p>
+<p>Let’s launch R again, with <code>lldb</code> attached:</p>
+<pre><code>R -d lldb</code></pre>
+<p>and then type <code>run</code> to start the R process.</p>
+<p>Now that we’re in R, we’re going to pop back into
+<code>lldb</code> and try to set a breakpoint. Try pressing
+<code>Ctrl + C</code> – this interrupts the execution of the
+R REPL, and puts the <code>lldb</code> REPL back in control:</p>
+<pre><code>&gt; Process 3885 stopped
+* thread #1: tid = 0x63cc, 0x00007fff8a7193fa libsystem_kernel.dylib`__select + 10, queue = &#39;com.apple.main-thread&#39;, stop reason = signal SIGSTOP
+    frame #0: 0x00007fff8a7193fa libsystem_kernel.dylib`__select + 10
+libsystem_kernel.dylib`__select:
+-&gt;  0x7fff8a7193fa &lt;+10&gt;: jae    0x7fff8a719404            ; &lt;+20&gt;
+    0x7fff8a7193fc &lt;+12&gt;: movq   %rax, %rdi
+    0x7fff8a7193ff &lt;+15&gt;: jmp    0x7fff8a714c78            ; cerror
+    0x7fff8a719404 &lt;+20&gt;: retq   </code></pre>
+<p>What you’re seeing there are the plain assembly
+instructions that are getting executed where we stopped.
+In this case, we’re right in the system kernel, and so
+we don’t have any good debugging information available.</p>
+<p>Let’s step back into R for a second. Type <code>continue</code>,
+or <code>c</code>, and press ENTER and you should see the R console
+come back to life (and press ENTER again to get the
+prompt to reappear):</p>
+<pre><code>(lldb) continue 
+Process 3885 resuming
+
+&gt; </code></pre>
+<p>Let’s see what <code>Rcpp</code> does behind the scenes when it
+attempts to compute the mean of a vector. Let’s
+compile a simple function calling the Rcpp sugar mean,
+as:</p>
+<pre><code>Rcpp::cppFunction(&quot;double rcppMean(NumericVector x) { return mean(x); }&quot;)</code></pre>
+<p>Pop back into <code>lldb</code> with <code>Ctrl + C</code>, and now we will
+set a breakpoint on our <code>rcppMean</code> function. You
+can write <code>breakpoint set --name rcppMean</code> if you enjoy
+being verbose, or the more simple <code>b rcppMean</code> to do
+the same with fewer characters. Also, it’s worth pointing
+out that <code>lldb</code> will also do <code>TAB</code> completion for you;
+that is, you should see that <code>b rcppM&lt;TAB&gt;</code> provides
+<code>rcppMean</code> as an autocomplete suggestion. That’s nice!</p>
+<p>After writing this command, you should see:</p>
+<pre><code>(lldb) b rcppMean(Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt;) 
+Breakpoint 1: 2 locations.</code></pre>
+<p>which tells that you that <code>lldb</code> has found a function
+by the name of <code>rcppMean</code>, and is ready to pause
+execution if anyone calls it. Now let’s ask R to call
+it!</p>
+<p>Step back into R by entering <code>thread continue</code> or <code>c</code>
+into the LLDB repl, and try calling <code>rcppMean(1:5)</code>:</p>
+<pre><code>(lldb) c
+Process 4169 resuming
+
+&gt; rcppMean(1:5)
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7dad1 sourceCpp_57725.so`::sourceCpp_12391_rcppMean(SEXP) [inlined] rcppMean(x=Rcpp::NumericVector at 0x000000010d459670, this=0x000000010d459670) at file1049662065be.cpp:6, queue = &#39;com.apple.main-thread&#39;, stop reason = breakpoint 1.2
+    frame #0: 0x000000010cf7dad1 sourceCpp_57725.so`::sourceCpp_12391_rcppMean(SEXP) [inlined] rcppMean(x=Rcpp::NumericVector at 0x000000010d459670, this=0x000000010d459670) at file1049662065be.cpp:6
+   3   	using namespace Rcpp;
+   4   	
+   5   	// [[Rcpp::export]]
+-&gt; 6   	double rcppMean(NumericVector x) { return mean(x); }
+   7   	
+   8   	
+   9   	#include &lt;Rcpp.h&gt;</code></pre>
+<p>Okay, cool, that’s our function call – but what we really
+want to see is the guts of <code>Rcpp</code>’s implementation of the
+<code>mean</code> function. We can <strong>s</strong>tep into that function by
+executing <code>thread step-in</code>, or <code>s</code> for short:</p>
+<pre><code>(lldb) s
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7e644 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=0x00007fff5fbfdaa8) const + 4 at mean.h:37, queue = &#39;com.apple.main-thread&#39;, stop reason = step in
+    frame #0: 0x000000010cf7e644 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=0x00007fff5fbfdaa8) const + 4 at mean.h:37
+   34  	    Mean(const VEC_TYPE&amp; object_) : object(object_) {}
+   35  	
+   36  	    double get() const {
+-&gt; 37  	        VECTOR input = object;
+   38  	        int n = input.size();           // double pass (as in summary.c)
+   39  	        long double s = std::accumulate(input.begin(), input.end(), 0.0L);
+   40  	        s /= n;</code></pre>
+<p>Sweet! We see the code that was being executed and
+exactly where we are in running through that code.
+Let’s now move to the <strong>n</strong>ext line, with
+<code>thread step-over</code> or <code>n</code>:</p>
+<pre><code>(lldb) n
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7e75c sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 284 at mean.h:40, queue = &#39;com.apple.main-thread&#39;, stop reason = step over
+    frame #0: 0x000000010cf7e75c sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 284 at mean.h:40
+   37  	        VECTOR input = object;
+   38  	        int n = input.size();           // double pass (as in summary.c)
+   39  	        long double s = std::accumulate(input.begin(), input.end(), 0.0L);
+-&gt; 40  	        s /= n;
+   41  	        if (R_FINITE((double)s)) {
+   42  	            long double t = 0.0;
+   43  	            for (int i = 0; i &lt; n; i++) {</code></pre>
+<p>Hm! In my case, we actually skipped a bunch of instructions –
+this kind of thing can happen if the compiler has optimized
+out certain steps. Unfortunately, after an optimizing compiler
+gets done with your code, the actual instructions generated
+could have almost nothing to do with your source code, and so
+it is no longer possible to provide a 1-1 mapping between the
+actual instructions generated and your original source code.
+(This is why you may consider producing so-called ‘debug’
+builds, with optimization toned down, when attempting
+to debug these kinds of issues as well. For building R
+packages, this effectively amounts to something like
+<code>CXXFLAGS=-g -O0</code> in your <code>~/.R/Makevars</code> file)</p>
+<p>This is fun! Let’s step through a bit more.</p>
+<pre><code>(lldb) n
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7e76a sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 298 at mean.h:41, queue = &#39;com.apple.main-thread&#39;, stop reason = step over
+    frame #0: 0x000000010cf7e76a sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 298 at mean.h:41
+   38  	        int n = input.size();           // double pass (as in summary.c)
+   39  	        long double s = std::accumulate(input.begin(), input.end(), 0.0L);
+        s /= n;
+-&gt; 41  	        if (R_FINITE((double)s)) {
+   42  	            long double t = 0.0;
+   43  	            for (int i = 0; i &lt; n; i++) {
+   44  	                t += input[i] - s;
+(lldb) n
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7e782 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 322 at mean.h:43, queue = &#39;com.apple.main-thread&#39;, stop reason = step over
+    frame #0: 0x000000010cf7e782 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 322 at mean.h:43
+   40  	        s /= n;
+   41  	        if (R_FINITE((double)s)) {
+   42  	            long double t = 0.0;
+-&gt; 43  	            for (int i = 0; i &lt; n; i++) {
+   44  	                t += input[i] - s;
+   45  	            }
+   46  	            s += t/n;
+(lldb) n
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7e790 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 336 at mean.h:44, queue = &#39;com.apple.main-thread&#39;, stop reason = step over
+    frame #0: 0x000000010cf7e790 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 336 at mean.h:44
+   41  	        if (R_FINITE((double)s)) {
+   42  	            long double t = 0.0;
+   43  	            for (int i = 0; i &lt; n; i++) {
+-&gt; 44  	                t += input[i] - s;
+   45  	            }
+   46  	            s += t/n;
+   47  	        }
+(lldb) n
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7e796 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 342 at mean.h:43, queue = &#39;com.apple.main-thread&#39;, stop reason = step over
+    frame #0: 0x000000010cf7e796 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 342 at mean.h:43
+   40  	        s /= n;
+   41  	        if (R_FINITE((double)s)) {
+   42  	            long double t = 0.0;
+-&gt; 43  	            for (int i = 0; i &lt; n; i++) {
+   44  	                t += input[i] - s;
+   45  	            }
+   46  	            s += t/n;
+(lldb) n
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7e790 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 336 at mean.h:44, queue = &#39;com.apple.main-thread&#39;, stop reason = step over
+    frame #0: 0x000000010cf7e790 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 336 at mean.h:44
+   41  	        if (R_FINITE((double)s)) {
+   42  	            long double t = 0.0;
+   43  	            for (int i = 0; i &lt; n; i++) {
+-&gt; 44  	                t += input[i] - s;
+   45  	            }
+   46  	            s += t/n;
+   47  	        }
+(lldb) n
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7e796 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 342 at mean.h:43, queue = &#39;com.apple.main-thread&#39;, stop reason = step over
+    frame #0: 0x000000010cf7e796 sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 342 at mean.h:43
+   40  	        s /= n;
+   41  	        if (R_FINITE((double)s)) {
+   42  	            long double t = 0.0;
+-&gt; 43  	            for (int i = 0; i &lt; n; i++) {
+   44  	                t += input[i] - s;
+   45  	            }
+   46  	            s += t/n;</code></pre>
+<p>If you’re looking closely, you’ll notice we’re now
+jumping back and forth within this <code>for</code> loop. We
+could keep mashing <code>n</code> until we finally get out, but
+that’s a pain (and could be a huge one if we were
+iterating over a large vector here!). What we want to
+do is set a new breakpoint a little bit ahead, and then
+continue execution to that point. Let’s do just that,
+with <code>breakpoint set --line 46</code>, and <code>c</code> to continue:</p>
+<pre><code>(lldb) breakpoint set --line 46
+Breakpoint 2: where = sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get() const + 351 at mean.h:46, address = 0x000000010cf7e79f
+(lldb) c
+Process 4169 resuming
+Process 4169 stopped
+* thread #1: tid = 0x70d5, 0x000000010cf7e79f sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 351 at mean.h:46, queue = &#39;com.apple.main-thread&#39;, stop reason = breakpoint 2.1
+    frame #0: 0x000000010cf7e79f sourceCpp_57725.so`Rcpp::sugar::Mean&lt;14, true, Rcpp::Vector&lt;14, Rcpp::PreserveStorage&gt; &gt;::get(this=&lt;unavailable&gt;) const + 351 at mean.h:46
+   43  	            for (int i = 0; i &lt; n; i++) {
+   44  	                t += input[i] - s;
+   45  	            }
+-&gt; 46  	            s += t/n;
+   47  	        }
+   48  	        return (double)s ;
+   49  	    }</code></pre>
+<p>Cool!</p>
+</section>
+<section id="aside" class="section level2">
+<h2 class="anchored" data-anchor-id="aside">Aside</h2>
+<p>If you were paying attention as the code snippets
+passed us by, you’ll notice that the Rcpp mean implementation
+is written to match R’s mean implementation, which means it:</p>
+<ol type="1">
+<li><p>Stores the intermediate results of the computation in a
+<code>long double</code>, for extra precision,</p>
+</li>
+<li><p>Does two passes over the data, to correct for floating
+point errors in the first pass.</p>
+</li>
+</ol>
+<p>For those of you who haven’t been exposed to the wonders of
+floating point, or the divide between how computers actually
+internally represent numbers and how they’re actually defined
+and used mathematically, it can be somewhat surprising –
+similar to the initial surprise everyone sees with</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-number">0.1</span> <span class="hl-operator">+</span> <span class="hl-number">0.2</span> <span class="hl-operator">==</span> <span class="hl-number">0.3</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] FALSE</code></pre>
+</div>
+</div>
+<p>It’s nice to understand that, when you write <code>0.1</code> into
+a script, R actually translates that into the closest numeric
+representation it can. You can get a better peek at these
+numbers by setting the <code>digits</code> parameter:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">options</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">digits</span> <span class="hl-operator">=</span> <span class="hl-number">22</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-number">0.1</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.1000000000000000055511</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-number">0.2</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.2000000000000000111022</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">0.1</span> <span class="hl-operator">+</span> <span class="hl-number">0.2</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">0.3</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.3000000000000000444089 0.2999999999999999888978</code></pre>
+</div>
+</div>
+<p>It also means you should be somewhat suspicious of
+people who claim that they’ve figured out a way to
+compute the mean of an array faster than R. Are you
+computing the <em>same</em> mean, with the <em>same</em> (or greater)
+precision, with the <em>same</em> handling of missing, or
+non-finite values? It’s unlikely that one can do much
+better at computing this double-pass mean than R
+already does, as the compiler would already be
+generating near-optimal code for this particular form
+of computing the mean. Of course, I would enjoy being
+proven wrong…</p>
+</section>
+<section id="wrapping-up" class="section level2">
+<h2 class="anchored" data-anchor-id="wrapping-up">Wrapping Up</h2>
+<p>With this, you now have the basic set of survival
+skills to debug C / C++ segfaults. If you want to learn
+more:</p>
+<ol type="1">
+<li><p>Type <code>help</code> within the <code>lldb</code> REPL, I find it to be
+surprisingly useful, and</p>
+</li>
+<li><p>Refer to this <a href="http://lldb.llvm.org/lldb-gdb.html">cheat sheet</a>
+for a quick reference to the set of available <code>lldb</code>
+commands (and their <code>gdb</code> counterparts).</p>
+</li>
+</ol>
+<p>And, if you keep any set of commands in your head,
+keep these ones:</p>
+<ul>
+<li><code>Ctrl + C</code> to go back to <code>lldb</code>, <code>c</code> to go to R,</li>
+<li><code>bt</code> to view the <strong>b</strong>ack<strong>t</strong>race, to see what
+the current state of execution is like,</li>
+<li><code>b &lt;function&gt;</code> to set a <strong>b</strong>reakpoint,</li>
+<li><code>n</code> to move to the <strong>n</strong>ext line,</li>
+<li><code>s</code> to <strong>s</strong>tep into the next function call,</li>
+<li><code>fr v</code> to list all <strong>v</strong>ariables in the current
+<strong>fr</strong>ame.</li>
+</ul>
+</section>
+<section id="using-your-knowledge-for-good" class="section level2">
+<h2 class="anchored" data-anchor-id="using-your-knowledge-for-good">Using your Knowledge for Good</h2>
+<p>Want to put these skills to use? The next time you’re
+working with a program, or R package, that segfaults
+when you try to do something, you should:</p>
+<ol type="1">
+<li><p>Create a reproducible example (self-contained
+block of code that reproduces the segfault),</p>
+</li>
+<li><p>Try reproducing within <code>valgrind</code> or <code>lldb</code>, and</p>
+</li>
+<li><p>If successful, forward the example alongside the
+associated stack trace and any other information
+you can discover to the package author / maintainer.</p>
+</li>
+</ol>
+<p>Nothing makes a maintainer happier than a reproducible
+example with an informative stack trace! (And,
+conversely, nothing makes a maintainer more upset than
+seeing “your program crashes sometimes, when I do
+things, but I’m not really sure when, but it
+crashed, please fix”).</p>
+</section>
+<section id="parting-notes" class="section level2">
+<h2 class="anchored" data-anchor-id="parting-notes">Parting Notes</h2>
+<p>One thing that drives me insane is that <code>lldb</code> does
+not, in its current release, provide any simple way to
+run it non-interactively from the command line – you
+always need to start it interactively, call <code>run</code>, and
+then manually run your script. In other words,
+<code>R -d lldb -f script.R</code> does not work!</p>
+<p>Fortunately, this will change in the upcoming release
+of <code>lldb</code>, with a new <code>--batch</code> argument. If you are
+incredibly brave, you can try building <code>lldb</code> from
+source. I have a script <a href="https://github.com/kevinushey/etc/blob/master/platform/mac/install-lldb.sh">here</a>
+that attempts to automate the process, but I very
+strongly suggest you read before executing it
+willy-nilly, as you need to do some code signing to
+ensure everything works.</p>
+<p>After installing that, you’ll be able to run <code>lldb</code>
+semi-non-interactively with
+<a href="https://github.com/kevinushey/etc/blob/master/lang/r/mac/r-lldb">this little script</a>,
+which lets you non-interactively run an R script
+with <code>lldb</code>:</p>
+<pre><code>#!/usr/bin/env sh
+
+## Run an R command within LLDB, in batch mode.
+: ${R_HOME=&quot;$(cd `R RHOME`; pwd -P)&quot;}
+: ${R_EXEC=&quot;${R_HOME}/bin/exec/R&quot;}
+
+R_HOME=${R_HOME} lldb --batch --file &quot;${R_EXEC}&quot; -o &quot;process launch -- $1&quot;</code></pre>
+<p>With this, I can execute <code>r-lldb -f test.R</code> to start <code>lldb</code>,
+jump into R, run <code>test.R</code>, and have it immediately
+break if a segfault is encountered. Huzzah!</p>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

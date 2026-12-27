@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2016-09-14">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2016-09-14-pitfalls-in-writing-portable-c++98-code.html">
+<title>Pitfalls in Writing Portable C++98 Code – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Pitfalls in Writing Portable C++98 Code</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">September 14, 2016</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>I’ve now made enough submissions to <a href="https://cran.r-project.org/">CRAN</a> that
+have crashed and burned on Solaris, that I think it’s now time to put some of
+the pitfalls I’ve bumped into in writing. My goal is for this blog post to be
+a mini-checklist package authors can run through before submitting a C++-code
+containing package to CRAN. (If you happen to be a CRAN maintainer who has
+stumbled upon this blog post, I apologize for all the trouble I’ve caused
+in my various package submissions. Let this be my recompense.)</p>
+<p>For the unaware, the CRAN build machines encompass four main platforms: Linux,
+OS X (macOS), Windows, and Solaris. The compilers used on the Solaris machines
+(<a href="https://www.oracle.com/tools/developerstudio/index.html">Oracle Solaris Studio</a>,
+or more recently, Oracle Developer Studio) are <strong>very</strong> picky when it comes to
+C++ code that should respect the C++98 standard. This implies that</p>
+<ul>
+<li>many of the features that became part of the C99 standard, along with</li>
+<li>the ‘minor’ features of the C++11 standard (that might be considered
+‘bug fixes’, for things accidentally omitted from the C++98 standard)</li>
+</ul>
+<p>may not be available when compiling against the C++98 standard. Notably, <code>gcc</code>
+and <code>clang</code> often make these features available when compiling with
+<code>-std=c++98</code>, or otherwise make them available if the <code>-std</code> flag is not
+explicitly specified, so it’s very easy to accidentally write code that
+unbeknownst to you does not adhere to the C++98 standard.</p>
+<p>The CRAN Solaris build machines use the Oracle Studio compilers, alongside
+their <code>stlport4</code> C++ standard library. Together, these adopt a very strict
+interpretation of the C++98 standard. While <code>gcc</code> and <code>clang</code> often take a
+“I know what you mean” approach to compiling your code, the Solaris compilers
+take a more “this is what the standard says” approach.</p>
+<p>With that said, let’s get started.</p>
+<section id="c11" class="section level3">
+<h3 class="anchored" data-anchor-id="c11">C++11</h3>
+<p>If you can use C++11 (or greater) when compiling your package’s C++ code, <em>just
+do it</em>. The C++11 standard adds a slew of excellent features, while fixing a few
+omissions of the C++98 standard. Overall, C++11 makes it easier to write
+cross-platform, portable C++ programs. All of the platforms used on CRAN support
+C++11 now – most recently, Windows joined the club with the toolchain update
+spearheaded by <a href="https://github.com/rwinlib/r-base#readme">Jeroen Ooms et. al</a>,
+and with much help from Duncan Murdoch + others.</p>
+<p>The only reason <em>not</em> to use C++11 nowadays is if your package needs to build on
+older machines (Red Hat Enterprise Linux 5 + <code>gcc-4.4</code>, I’m looking at you), but
+even then one can compile with <code>-std=c++0x</code> to get a subset of C++11 features.
+(R users in such environments will likely need to manually set
+<code>CXX1XSTD = -std=c++0x</code> in a local <code>~/.R/Makevars</code>, or something similar.)</p>
+<p>For R packages, using C++11 is as simple as placing the following line in your
+<code>src/Makevars</code> and <code>src/Makevars.win</code> files:</p>
+<pre><code>CXX_STD = CXX11</code></pre>
+<p>The development versions of R even come with support for the C++14 standard. So,
+if you can, please use modern C++ – for your own sanity, and also as an extra
+layer of protection versus the common portability pitfalls.</p>
+<blockquote>
+<p>Rule: If you can, use the most recent version of the C++ standard available.</p>
+</blockquote>
+</section>
+<section id="standard-library-headers" class="section level3">
+<h3 class="anchored" data-anchor-id="standard-library-headers">Standard Library Headers</h3>
+<p>The following code may fail to compile on Solaris:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">#include</span> <span class="hl-string">&lt;cstring&gt;</span>
+<span class="hl-type">size_t</span> <span class="hl-function">string_length</span>(<span class="hl-keyword">const</span> <span class="hl-type">char</span><span class="hl-operator">*</span> <span class="hl-variable">string</span>) {
+  <span class="hl-keyword">return</span> ::<span class="hl-function">strlen</span>(<span class="hl-variable">string</span>)<span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<pre><code>kevin@soularis:~/scratch
+$ CC -library=stlport4 string_length.cpp 
+&quot;string_length.cpp&quot;, line 3: Error: size_t is not defined.
+&quot;string_length.cpp&quot;, line 4: Error: strlen is not defined.
+2 Error(s) detected.</code></pre>
+<p>The C++ standard library headers that ‘wrap’ their C counterparts are typically
+prefixed with a <code>c</code> and contain no extension, e.g. <code>&lt;cstring&gt;</code>; while the C
+headers themselves are typically given a <code>.h</code> extension, e.g. <code>&lt;string.h&gt;</code>. When
+the <code>&lt;cstring&gt;</code> header is included in a translation unit, the C++98 standard
+dictates that the compiler:</p>
+<ul>
+<li><em>Must</em> define its members (e.g. <code>strlen</code>) in the <code>std::</code> namespace, and</li>
+<li><em>May</em> define its members (e.g. <code>strlen</code>) in the <em>global</em> namespace.</li>
+</ul>
+<p>In fact, <code>gcc</code> and <code>clang</code> both accept the above code, but the Solaris compilers
+do not. (The Solaris compilers do not populate the global namespace
+when including these headers.)</p>
+<blockquote>
+<p>Rule: If you include a C++-style standard library header, reference symbols
+from the <code>std</code> namespace. Prefer using C++-style standard library headers over
+the original C counterpart. Prefer referencing these symbols explicitly, with
+the <code>std::</code> prefix.</p>
+</blockquote>
+</section>
+<section id="c99" class="section level3">
+<h3 class="anchored" data-anchor-id="c99">C99</h3>
+<p>The C++98 standard was ratified at an unfortunate time – it came just one year
+before the C99 standard, and the C99 standard introduced a number of tools that
+make it easier to write safe + correct C code. Some of the newer pieces that
+became part of the C99 standard made it into C++98, but some didn’t.
+Examples that I’ve bumped into thus far are:</p>
+<ul>
+<li><code>long long</code></li>
+<li><code>snprintf</code> / <code>vsnprintf</code></li>
+<li><code>isblank</code></li>
+<li>Fixed-width integer types (<code>uint8_t</code> etc., from <a href="http://en.cppreference.com/w/cpp/types/integer"><code>&lt;cstdint&gt;</code></a>)</li>
+<li>Variadic macros</li>
+</ul>
+<p><code>long long</code> in particular has been a thorny issue, as many modern C++ libraries,
+such as <a href="http://www.boost.org/">Boost</a> (which you might be using through the
+CRAN <a href="https://cran.r-project.org/package=BH">BH</a> package), will just assume that
+your compiler defines the <code>long long</code> type, regardless of what version of the
+standard you attempt to compile the associated code with. Attempts to compile
+such code may cause your compiler to generate warnings, and CRAN may reject
+your package on the basis of these warnings. (Because your package would crash
+and burn on Solaris.) In Boost’s case, you often need to add something like this
+to your <code>src/Makevars[.win]</code>:</p>
+<pre><code>PKG_CXXFLAGS = -DBOOST_NO_INT64_T -DBOOST_NO_INTEGRAL_INT64_T -DBOOST_NO_LONG_LONG</code></pre>
+<p>See the <a href="https://github.com/hadley/dplyr/blob/6153e136fa9397e88478fa6270d9d1f02eb5153e/src/Makevars">dplyr</a>
+<code>Makevars</code> file for an example of this.</p>
+<p>Most compiler suites that compile C++ also compile C and support the C99
+standard, and often make those symbols available to C++ code. However, strictly
+speaking, these are <em>not</em> available in the C++98 standard, and so expect
+compiler errors on Solaris if you use these features.</p>
+<blockquote>
+<p>Rule: Avoid using symbols defined newly in the C99 standard, as the Solaris
+compilers may not make them available when compiling in C++98 mode.</p>
+</blockquote>
+</section>
+<section id="exceptions" class="section level3">
+<h3 class="anchored" data-anchor-id="exceptions">Exceptions</h3>
+<p>The following code may fail to compile on Solaris:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">#include</span> <span class="hl-string">&lt;stdexcept&gt;</span>
+<span class="hl-type">void</span> <span class="hl-function">ouch</span>() {
+  <span class="hl-keyword">throw</span> std::<span class="hl-function">logic_error</span>(<span class="hl-string">&quot;ouch!&quot;</span>)<span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>Can you guess why? In fact, the <code>logic_error</code> class has
+<a href="http://en.cppreference.com/w/cpp/error/logic_error">two constructors</a>:</p>
+<ol type="1">
+<li><code>explicit logic_error(const std::string&amp; what_arg);</code></li>
+<li><code>explicit logic_error(const char* what_arg);</code></li>
+</ol>
+<p>The second constructor was added only in C++11, so a strictly conforming C++98
+compiler may not provide it. And, because the constructor is marked <code>explicit</code>,
+the compiler will not attempt to convert the user-provided <code>const char*</code> to
+<code>std::string</code>, to invoke the first constructor. As you can imagine, most
+friendly compilers will accept your code either way as the intention is obvious,
+but don’t expect Solaris to be friendly.</p>
+<p>This omission is not unique to <code>logic_error</code>; it seems to be common to all
+of the exception classes defined in <a href="http://en.cppreference.com/w/cpp/header/stdexcept"><code>&lt;stdexcept&gt;</code></a>.</p>
+<blockquote>
+<p>Rule: Avoid constructing exception objects with C strings.</p>
+</blockquote>
+</section>
+<section id="be-careful-with-cctype" class="section level3">
+<h3 class="anchored" data-anchor-id="be-careful-with-cctype">Be Careful with <code>&lt;cctype&gt;</code></h3>
+<p>Have you ever wanted to know whether a particular <code>char</code> is a letter, a number,
+a whitespace character, or something else? The <code>&lt;cctype&gt;</code> header provides utilities
+for assessing this, with e.g. <a href="http://en.cppreference.com/w/cpp/string/byte/isspace"><code>std::isspace</code></a>.
+Unfortunately, these functions are <em>dangerous</em> for one main reason:</p>
+<ul>
+<li>The behavior is <strong>undefined</strong> if the value of <code>ch</code> is not representable as
+<code>unsigned char</code> and is not equal to EOF.</li>
+</ul>
+<p>Together, this implies a very counter-intuitive result for the following program
+on Solaris:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">#include</span> <span class="hl-string">&lt;cstdio&gt;</span>
+<span class="hl-keyword">#include</span> <span class="hl-string">&lt;cctype&gt;</span>
+
+<span class="hl-type">int</span> <span class="hl-function">main</span>() {
+    <span class="hl-type">char</span> <span class="hl-variable">ch</span> <span class="hl-operator">=</span> <span class="hl-number">&#39;\xa1&#39;</span><span class="hl-delimiter">;</span> <span class="hl-comment">// &#39;¡&#39; in latin-1 locales + UTF-8</span>
+    std::<span class="hl-function">printf</span>(<span class="hl-string">&quot;is whitespace: %i\n&quot;</span>, std::<span class="hl-function">isspace</span>(<span class="hl-variable">ch</span>))<span class="hl-delimiter">;</span>
+    <span class="hl-keyword">return</span> <span class="hl-number">0</span><span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>Compiled and run on Solaris, I see:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode sh"><code class="sourceCode sh"><span class="hl-property">kevin</span><span class="hl-function">@soularis:~/scratch</span>
+<span class="hl-operator">$</span><span class="hl-function"> </span><span class="hl-property">CC</span> <span class="hl-constant">-library=stlport4</span> whitespace.cpp <span class="hl-operator">&amp;&amp;</span> <span class="hl-function">./a.out</span> 
+<span class="hl-function">is</span> whitespace: 8</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>What happened here? Well:</p>
+<ol type="1">
+<li><code>&#39;\xa1&#39;</code> (normally, the ‘¡’ character in latin-1 or UTF-8 locales) is assigned to a <code>char</code>,</li>
+<li>Because the integer value of <code>&#39;\xa1&#39;</code> (<code>161</code>) lies outside the range of a <code>char</code>, it’s
+converted to <code>-95</code> (<code>161 - 256</code>, wrapping around),</li>
+<li>Because <code>-95</code> is not representable as an <code>unsigned char</code>, the program is undefined,</li>
+<li>Solaris takes the ‘undefined’ interpretation literally, and gives you an
+unexpected result over an expected result.</li>
+</ol>
+<p>Now, you might argue that the behavior is clearly documented and it’s the
+authors fault for writing a program that exhibits this behavior, but it’s
+unfortunately easy to do. For example:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">#include</span> <span class="hl-string">&lt;cctype&gt;</span>
+
+<span class="hl-type">int</span> <span class="hl-function">countWhitespace</span>(<span class="hl-keyword">const</span> <span class="hl-type">char</span><span class="hl-operator">*</span> <span class="hl-variable">bytes</span>) {
+  <span class="hl-type">int</span> <span class="hl-variable">count</span> <span class="hl-operator">=</span> <span class="hl-number">0</span><span class="hl-delimiter">;</span>
+  <span class="hl-keyword">while</span> (std::<span class="hl-function">isspace</span>(<span class="hl-operator">*</span><span class="hl-variable">bytes</span><span class="hl-operator">++</span>))
+    <span class="hl-operator">++</span><span class="hl-variable">count</span><span class="hl-delimiter">;</span>
+  <span class="hl-keyword">return</span> <span class="hl-variable">count</span><span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>This is the kind of program that only looks obviously wrong if you’re an expert,
+and I think even experts could miss this. The solution is to explicitly cast
+any <code>char</code>s to <code>unsigned char</code> before passing them to <code>&lt;cctype&gt;</code> functions.</p>
+<p>Or, just write your own wrapper functions that accept <code>const char*</code> and do the
+right thing. For example, it might suffice to just use:</p>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-type">boolean</span> <span class="hl-function">isWhitespace</span>(<span class="hl-type">char</span> <span class="hl-variable">ch</span>) {
+  <span class="hl-keyword">return</span>
+    <span class="hl-variable">ch</span> <span class="hl-operator">==</span> <span class="hl-number">&#39; &#39;</span> <span class="hl-operator">||</span>
+    <span class="hl-variable">ch</span> <span class="hl-operator">==</span> <span class="hl-number">&#39;\f&#39;</span> <span class="hl-operator">||</span>
+    <span class="hl-variable">ch</span> <span class="hl-operator">==</span> <span class="hl-number">&#39;\r&#39;</span> <span class="hl-operator">||</span>
+    <span class="hl-variable">ch</span> <span class="hl-operator">==</span> <span class="hl-number">&#39;\n&#39;</span> <span class="hl-operator">||</span>
+    <span class="hl-variable">ch</span> <span class="hl-operator">==</span> <span class="hl-number">&#39;\t&#39;</span> <span class="hl-operator">||</span>
+    <span class="hl-variable">ch</span> <span class="hl-operator">==</span> <span class="hl-number">&#39;\v&#39;</span><span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<p>This of course does not capture all kinds of whitespace characters. For example,
+the Unicode standard defines a whole slew of <a href="https://en.wikipedia.org/wiki/Whitespace_character">multibyte white space characters</a>;
+figuring out how to handle all of that is beyond the scope of this
+post.</p>
+<p><del>Interestingly, the wide character analogues defined in
+<a href="http://en.cppreference.com/w/cpp/string/wide/iswspace"><code>&lt;cwctype&gt;</code></a> don’t
+appear to come with the same caveat, and hence should be safer to use.</del></p>
+<p>This behaviour appears to apply to the wide character analogues defined in
+<a href="http://en.cppreference.com/w/cpp/header/cwctype"><code>&lt;cwctype&gt;</code></a> as well.</p>
+<blockquote>
+<p>Rule: Be careful when using <code>&lt;cctype&gt;</code> – either write your own wrappers, or ensure
+you cast to unsigned char first.</p>
+</blockquote>
+</section>
+<section id="the-r-manuals" class="section level3">
+<h3 class="anchored" data-anchor-id="the-r-manuals">The R Manuals</h3>
+<p>If you’re not already aware, the <a href="https://cran.r-project.org/manuals.html">R Manuals</a>, and
+<a href="https://cran.r-project.org/doc/manuals/r-release/R-exts.html">Writing R Extensions</a> in
+particular, are excellent references for common issues encountered when using R.
+They’re not perfect – I often find it difficult to remember which manual
+contains which bit of relevant information I’m looking for, and where in the
+manual that information lies – but they are incredibly comprehensive and
+actively updated by the R Core team.</p>
+<p>The section in <em>Writing R Extensions</em> on <a href="https://cran.r-project.org/doc/manuals/r-release/R-exts.html#Portable-C-and-C_002b_002b-code">Portable C and C++
+code</a>
+is a very nice reference for common portability pitfalls in the C++ code
+used by R packages that the CRAN maintainers have seen throughout the years.
+Treat this section as another mini-checklist before submitting an R package
+containing C++ code to CRAN.</p>
+<p>Martyn Plummer also has an article in the R Journal,
+<a href="https://journal.r-project.org/archive/2011-2/RJournal_2011-2_Plummer.pdf">Portable C++ for R Packages</a>,
+which (having discovered after writing an initial iteration of this blog post)
+discusses many of the same points in this blog post, in some more detail.</p>
+<blockquote>
+<p>Rule: Review the ‘Portable C and C++ Code’ section before submitting your package to CRAN.</p>
+</blockquote>
+</section>
+<section id="leaky-compilers" class="section level3">
+<h3 class="anchored" data-anchor-id="leaky-compilers">Leaky Compilers</h3>
+<p>Unfortunately, some compilers will leak macro definitions that can conflict with
+your code unexpectedly. Some such symbols, as discussed in <a href="https://cran.r-project.org/doc/manuals/r-release/R-exts.html#Portable-C-and-C_002b_002b-code">Portable C and C++
+code</a>,
+are:</p>
+<ul>
+<li><code>ERR</code></li>
+<li><code>zero</code></li>
+<li><code>I</code></li>
+<li><code>CS</code>, <code>DS</code>, <code>ES</code>, <code>FS</code>, <code>GS</code> and <code>SS</code></li>
+</ul>
+<p>Solaris isn’t the only leaky compiler – <code>gcc</code> also ‘leaks’ <code>major</code> and <code>minor</code> macro definitions
+when including <code>&lt;sys/sysmacros.h&gt;</code>, and this header might find its way into your program when
+including, for example, <code>&lt;iterator&gt;</code>. (See <a href="http://stackoverflow.com/questions/22240973/major-and-minor-macros-defined-in-sys-sysmacros-h-pulled-in-by-iterator">here</a> for one such example.)</p>
+<blockquote>
+<p>Rule: Be aware of macro pollution.</p>
+</blockquote>
+</section>
+<section id="dont-panic" class="section level3">
+<h3 class="anchored" data-anchor-id="dont-panic">Don’t Panic</h3>
+<p>Let’s be honest. It’s <em>really</em> easy to make mistakes when attempting to write
+C++ code that strictly adheres to the C++98 standard, and portability issues
+create frustration for everyone (you and the CRAN maintainers included). The net
+result is still a better package that is more likely to be portable outside of
+the <code>gcc</code> / <code>clang</code> ecosystem.</p>
+<p>Do your best, be friendly and up-front with the CRAN maintainers when you’re
+submitting (or re-submitting) a package containing C++ code that produces
+compiler errors, and try to learn a little bit more each time.</p>
+<blockquote>
+<p>Rule: Remember to take a deep breath, and be patient.</p>
+</blockquote>
+</section>
+<section id="wrapping-up" class="section level2">
+<h2 class="anchored" data-anchor-id="wrapping-up">Wrapping Up</h2>
+<p>Hopefully, this post will help you (or possibly just future me) to avoid
+headaches with your next CRAN package submission containing C++ code.</p>
+<p>And, to re-iterate once more, if you can use C++11 (or greater), <em>do it</em>!</p>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

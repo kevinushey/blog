@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2015-01-04">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-01-04-needless-inefficiencies-1.html">
+<title>Needless Inefficiencies in R – Head and Tail – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Needless Inefficiencies in R – Head and Tail</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">January 4, 2015</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>This is part one of an unboundedly large number of parts
+investigating some of, what I’ll call,
+‘needless inefficiencies’ in <code>R</code>.</p>
+<section id="preamble-why-i-love-r" class="section level2">
+<h2 class="anchored" data-anchor-id="preamble-why-i-love-r">Preamble – Why I Love R</h2>
+<p>I like to think of <code>R</code> as one of the best programming
+languages with one of the worst ‘standard libraries’ –
+by that, I mean the set of functions exposed in the set of
+‘base’ <code>R</code> packages, e.g. <code>base</code>, <code>tools</code> and <code>utils</code>. While
+<code>R</code> comes with ‘batteries included’, to steal some lingo
+from the Pythonistas of the world, the problem is that <code>R</code>
+comes with a needlessly inconsistent, and often
+unnecessarily slow set of, erm, ‘batteries’ for common
+tasks.</p>
+<p>At the same time, the <code>R</code> language itself is quite simple,
+easy to read and understand, and provides many great
+mechanisms for ‘meta-programming’, or manually constructing
+and massaging calls, expressions, and whatever else you
+might want to do (rightfully or wrongfully so). This allows
+package authors to generate incredibly powerful interfaces,
+probably most notably in the recently released
+<a href="http://cran.r-project.org/web/packages/dplyr/index.html">dplyr</a>
+package. Given the small number of syntactical ‘primitives’
+in <code>R</code>, (well-written) and idiomatic <code>R</code> code can be very
+readable, while still being quite performant.</p>
+<p>Furthermore, the fact that <a href="http://cran.r-project.org/">CRAN</a>
+exists, and the community around <code>R</code> is so powerfully devoted to
+constructing better tooling for making <code>R</code> more than just a
+‘programming language for statistics’ means that we have
+some excellent extensions and re-inventions of the ‘standard
+library’. Those familiar with the
+<a href="http://blog.datascienceretreat.com/">Hadley-verse</a>
+probably know what I mean – plenty of Hadley’s packages
+implement functionality already available in base <code>R</code>, but
+these packages are far more cohesive, well-organized,
+faster, and ultimately more useful.</p>
+<p>Not to discount the efforts of R-Core or other package
+authors – the set of functions baked into <code>R</code> are
+enormously useful (if often inconsistently named or
+potentially awkward to use), and there are a gigantic number of
+overall high quality packages available that extend
+<code>R</code>’s functionality. However, there
+are fewer packages that focus specifically on extending the
+‘standard library’, or making <code>R</code> feel more like a
+‘first-class’ programming language.</p>
+</section>
+<section id="needless-inefficiencies" class="section level2">
+<h2 class="anchored" data-anchor-id="needless-inefficiencies">Needless Inefficiencies</h2>
+<p>As <code>R</code> enters the public spotlight as more than ‘just a
+programming language for statistics’, programmers, rather
+than just statisticians, are becoming interested in the
+language itself, and are often surprised at what I’ll call
+the ‘needless inefficiencies’ in the GNU-R implementation.
+Radford Neal’s <a href="http://www.pqr-project.org/">pqR</a> is
+one of the most visible alternative implementations of <code>R</code>
+that attempts to maintain a close adherence to the
+<code>R</code> language ‘specification’, while providing many more
+opportunities to tune performance wherever possible.
+<a href="http://www.cs.utoronto.ca/~radford/ftp/pqR-dsc.pdf">His presentation at DSC</a>
+is a great overview of some of these problems and how they’ve
+been tackled in <code>pqR</code>.</p>
+<p>I’m going to focus on inefficiencies in the ‘standard library’
+specifically; that is, the set of <code>R</code> functions made available
+by the <code>base</code> packages in an <code>R</code> session, especially those
+implemented as pure <code>R</code> functions. And today I’ll start by
+bashing <code>head</code> and <code>tail</code>.</p>
+</section>
+<section id="head-and-tail-perform-unnecessary-allocations" class="section level2">
+<h2 class="anchored" data-anchor-id="head-and-tail-perform-unnecessary-allocations">Head and Tail Perform Unnecessary Allocations</h2>
+<p>Consider the (default S3 method) implementations of
+<code>head</code> and <code>tail</code>:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">print</span><span class="hl-punctuation-bracket">(</span><span class="hl-namespace">utils</span><span class="hl-operator">:::</span><span class="hl-variable">head.default</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>function (x, n = 6L, ...) 
+{
+    .checkHT(n, dx &lt;- dim(x))
+    if (!is.null(dx)) 
+        head.array(x, n, ...)
+    else if (length(n) == 1L) {
+        n &lt;- if (n &lt; 0L) 
+            max(length(x) + n, 0L)
+        else min(n, length(x))
+        x[seq_len(n)]
+    }
+    else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
+        &quot;head&quot;, deparse(n), sQuote(class(x))), domain = NA)
+}
+&lt;bytecode: 0x7a87ea9ce8&gt;
+&lt;environment: namespace:utils&gt;</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">print</span><span class="hl-punctuation-bracket">(</span><span class="hl-namespace">utils</span><span class="hl-operator">:::</span><span class="hl-variable">tail.default</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>function (x, n = 6L, keepnums = FALSE, addrownums, ...) 
+{
+    .checkHT(n, dx &lt;- dim(x))
+    if (!is.null(dx)) 
+        tail.array(x, n = n, keepnums = keepnums, addrownums = addrownums, 
+            ...)
+    else if (length(n) == 1L) {
+        xlen &lt;- length(x)
+        n &lt;- if (n &lt; 0L) 
+            max(xlen + n, 0L)
+        else min(n, xlen)
+        x[seq.int(to = xlen, length.out = n)]
+    }
+    else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
+        &quot;tail&quot;, deparse(n), sQuote(class(x))), domain = NA)
+}
+&lt;bytecode: 0x7a87ee7d20&gt;
+&lt;environment: namespace:utils&gt;</code></pre>
+</div>
+</div>
+<p>Basically, the functions are implemented in terms of
+‘bounds check’, plus a call to <code>x[seq(...)]</code>. Why is this
+somewhat silly?</p>
+<p>The issue I have here is simply that the <code>seq()</code> functions
+will <strong>allocate a new integer vector</strong>, when really all
+we need is a copy of a subset of the vector from some range.</p>
+<p>We could produce a simple + faster implementation using
+a little bit of <code>Rcpp</code>:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">#include</span> <span class="hl-string">&lt;Rcpp.h&gt;</span>
+<span class="hl-keyword">using</span> <span class="hl-keyword">namespace</span> <span class="hl-variable">Rcpp</span><span class="hl-delimiter">;</span>
+
+<span class="hl-comment">// [[Rcpp::export]]</span>
+<span class="hl-type">NumericVector</span> <span class="hl-function">head_cpp</span>(<span class="hl-type">NumericVector</span> <span class="hl-variable">x</span>, <span class="hl-type">int</span> <span class="hl-variable">n</span>) {
+  <span class="hl-type">NumericVector</span> <span class="hl-variable">output</span> <span class="hl-operator">=</span> <span class="hl-function">no_init</span>(<span class="hl-variable">n</span>)<span class="hl-delimiter">;</span>
+  std::<span class="hl-function">copy</span>(<span class="hl-variable">x</span><span class="hl-delimiter">.</span><span class="hl-function">begin</span>(), <span class="hl-variable">x</span><span class="hl-delimiter">.</span><span class="hl-function">begin</span>() <span class="hl-operator">+</span> <span class="hl-variable">n</span>, <span class="hl-variable">output</span><span class="hl-delimiter">.</span><span class="hl-function">begin</span>())<span class="hl-delimiter">;</span>
+  <span class="hl-keyword">return</span> <span class="hl-variable">output</span><span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Let’s do a little microbenchmark:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">rnorm</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1E6</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">n</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">5E5</span>
+<span class="hl-function">library</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;microbenchmark&quot;</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-function">identical</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">head</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">head_cpp</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-function">microbenchmark</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-variable-parameter">R</span> <span class="hl-operator">=</span> <span class="hl-function">head</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">cpp</span> <span class="hl-operator">=</span> <span class="hl-function">head_cpp</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Unit: microseconds
+ expr     min       lq     mean   median      uq       max neval
+    R 486.793 533.4100 858.8635 554.9145 663.052 20045.843   100
+  cpp  44.362  50.6965 118.9459  56.4365  63.632   761.083   100</code></pre>
+</div>
+</div>
+<p>This (somewhat overly simplified) implementation has
+improved performance by roughly 4x. Why? Because we don’t
+perform the <strong>needless allocation of an integer vector of
+size 500 000</strong>. That is, in the base-R implementation of
+<code>head</code>, this call:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">x</span><span class="hl-punctuation-bracket">[</span><span class="hl-function">seq_len</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">]</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>forces an allocation of an integer vector of <code>1:n</code> through
+<code>seq_len</code> – something which should be completely
+unnecessary. Interestingly enough, <code>R</code> doesn’t seem to have
+any notion of subsetting with ‘ranges’, and so there is
+no ‘efficient’ way (at the base R level) to subset a
+range.</p>
+<p>There is, actually, a hacky way of avoiding this overhead,
+though – we can call the <code>length&lt;-</code> function, e.g.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">5</span>
+<span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">3</span>
+<span class="hl-variable">x</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 1 2 3</code></pre>
+</div>
+</div>
+<p>However, if we didn’t want to modify <code>x</code> in place, we could
+also call</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">5</span>
+<span class="hl-variable">y</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">`length&lt;-`</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">3</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">x</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 1 2 3 4 5</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">y</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 1 2 3</code></pre>
+</div>
+</div>
+<p>Is it actually faster?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">rnorm</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1E6</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">n</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">5E5</span>
+<span class="hl-function">microbenchmark</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-variable-parameter">R</span> <span class="hl-operator">=</span> <span class="hl-function">head</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">Cpp</span> <span class="hl-operator">=</span> <span class="hl-function">head_cpp</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">len</span> <span class="hl-operator">=</span> <span class="hl-function">`length&lt;-`</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Unit: microseconds
+ expr     min       lq     mean  median      uq      max neval
+    R 459.774 502.5780 559.2732 509.589 518.035 1127.254   100
+  Cpp  41.861  47.1910  87.1004  48.585  53.218  532.590   100
+  len 264.860 355.8595 386.5726 362.522 369.533  735.212   100</code></pre>
+</div>
+</div>
+<p>Look at that – basically on par with our <code>head_cpp</code>
+function. In this case, we get this fancy behaviour
+because <code>length&lt;-</code> is a primitive function, and hence is
+implemented in <code>C</code> and gets such ‘range-based’ subsetting
+access to the vector. For the curious, the <code>length&lt;-</code>
+primitive is implemented as <code>do_lengthgets</code>. You can
+<a href="https://github.com/wch/r-source/blob/cf829c12299b8571cd67e9d8aae88ac31450c73c/src/main/builtin.c#L780-L875">check out the implementation online</a>,
+but I’ll summarise it for you – it’s doing exactly what
+we’re doing, but handling all of the atomic <code>R</code> types
+(not just numeric vectors), and also copying over the <code>names</code>
+attribute if it exists. (It also allows you to ‘extend’
+a vector, and will pad the vector with <code>NA</code>s as necessary).</p>
+<p>Sidenote: the main thing we miss out on from <code>head</code> is handling
+of negative indices; e.g. it would be possible to chop off
+the tail of a vector by providing a negative value to <code>n</code>.
+Of course, this too would be trivial to implement in <code>C</code>
+or <code>C++</code>.</p>
+<p>This is what I mean by ‘needless inefficiencies’ in <code>R</code> –
+there are plenty of hot spots in the ‘standard library’ that
+deserve to be optimized, but simply aren’t. That being said,
+there are very good reasons why R-core is very conservative
+about optimizing functions like these:</p>
+<ol type="1">
+<li><p>Backwards compatiblity + stability of the ‘core’ <code>R</code>
+implementation is the highest priority; extensions like
+these can (and often should) be implemented through
+packages, and</p>
+</li>
+<li><p>Optimizations like this can break old code in surprising
+ways – there are likely bits in how attributes are
+preserved, or how other bits marked on the internal
+object itself, are massaged in the <code>head</code> implementation
+that are not completely obvious.</p>
+</li>
+</ol>
+<p>And, when all is said in done – <code>head</code> and <code>tail</code> are going
+to be fast enough 99.99% of the time, but one cannot help
+but shed a single tear for the poor 0.01% of us who worry
+about these wasteful allocations.</p>
+<p>More fundamentally, it would be useful if <code>R</code> exposed a
+primitive <code>subsequence()</code> function, upon which functions like
+<code>head.default</code> and other range-based extraction
+methods could be implemented. In other words, a primitive
+like:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">#include</span> <span class="hl-string">&lt;Rcpp.h&gt;</span>
+<span class="hl-keyword">using</span> <span class="hl-keyword">namespace</span> <span class="hl-variable">Rcpp</span><span class="hl-delimiter">;</span>
+
+<span class="hl-comment">// [[Rcpp::export]]</span>
+<span class="hl-type">NumericVector</span> <span class="hl-function">subsequence</span>(<span class="hl-type">NumericVector</span> <span class="hl-variable">x</span>,
+                          <span class="hl-type">int</span> <span class="hl-variable">start</span>,
+                          <span class="hl-type">int</span> <span class="hl-variable">end</span>) {
+  
+  <span class="hl-keyword">if</span> (<span class="hl-variable">start</span> <span class="hl-operator">&gt;</span> <span class="hl-variable">end</span>)
+    <span class="hl-keyword">return</span> <span class="hl-function">NumericVector</span>()<span class="hl-delimiter">;</span>
+  
+  <span class="hl-comment">// translate from R to C indexing</span>
+  <span class="hl-operator">--</span><span class="hl-variable">start</span><span class="hl-delimiter">;</span>
+  <span class="hl-operator">--</span><span class="hl-variable">end</span><span class="hl-delimiter">;</span>
+  
+  <span class="hl-comment">// bounds checking</span>
+  <span class="hl-keyword">if</span> (<span class="hl-variable">start</span> <span class="hl-operator">&lt;</span> <span class="hl-number">0</span>) <span class="hl-variable">start</span> <span class="hl-operator">=</span> <span class="hl-number">0</span><span class="hl-delimiter">;</span>
+  <span class="hl-keyword">if</span> (<span class="hl-variable">end</span> <span class="hl-operator">&gt;</span> <span class="hl-variable">x</span><span class="hl-delimiter">.</span><span class="hl-function">size</span>()) <span class="hl-variable">end</span> <span class="hl-operator">=</span> <span class="hl-variable">x</span><span class="hl-delimiter">.</span><span class="hl-function">size</span>()<span class="hl-delimiter">;</span>
+  
+  <span class="hl-comment">// note: want to be tail inclusive</span>
+  <span class="hl-type">NumericVector</span> <span class="hl-variable">output</span> <span class="hl-operator">=</span> <span class="hl-function">no_init</span>(<span class="hl-variable">end</span> <span class="hl-operator">-</span> <span class="hl-variable">start</span> <span class="hl-operator">+</span> <span class="hl-number">1</span>)<span class="hl-delimiter">;</span>
+  std::<span class="hl-function">copy</span>(<span class="hl-variable">x</span><span class="hl-delimiter">.</span><span class="hl-function">begin</span>() <span class="hl-operator">+</span> <span class="hl-variable">start</span>,
+            <span class="hl-variable">x</span><span class="hl-delimiter">.</span><span class="hl-function">begin</span>() <span class="hl-operator">+</span> <span class="hl-variable">end</span> <span class="hl-operator">+</span> <span class="hl-number">1</span>,
+            <span class="hl-variable">output</span><span class="hl-delimiter">.</span><span class="hl-function">begin</span>())<span class="hl-delimiter">;</span>
+  
+  <span class="hl-keyword">return</span> <span class="hl-variable">output</span><span class="hl-delimiter">;</span>
+            
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>which is then called as, e.g.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">head</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">n</span> <span class="hl-operator">=</span> <span class="hl-number">6L</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">subsequence</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1L</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">n</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-function">tail</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">n</span> <span class="hl-operator">=</span> <span class="hl-number">6L</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">subsequence</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">-</span> <span class="hl-variable">n</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">as.numeric</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">10</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">head</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 1 2 3 4 5 6</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">tail</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1]  4  5  6  7  8  9 10</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">subsequence</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">5</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">8</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 5 6 7 8</code></pre>
+</div>
+</div>
+<p>As per usual – one could easily implement this in a
+package, but it would be nice if something like this were
+made available in <code>R</code> itself.</p>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

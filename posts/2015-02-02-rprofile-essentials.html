@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2015-02-02">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-02-02-rprofile-essentials.html">
+<title>RProfile Essentials – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">RProfile Essentials</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">February 2, 2015</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>If there’s something programmers love, it’s dotfiles.
+A rather nice trend on GitHub has been for users to
+include their
+<a href="https://github.com/search?q=dotfiles">dotfiles on a public repo</a>
+(a great idea if you want to make your personal
+configuration available across multiple systems –
+just <code>git clone</code> and apply!), and it’s a somewhat fun
+archaeological exercise to trawl through the various
+dotfile repositories to see how people have customized
+their tools to their liking. (For the record, my
+dotfiles and others <a href="https://github.com/kevinushey/etc">live here</a>.)</p>
+<p>For the <code>R</code> programmer, the user dotfile typically lives
+in <code>~/.Rprofile</code> – this file gets <code>source()</code>-ed by
+<code>R</code> upon startup, thereby making your own <code>R</code> tools
+(that aren’t worth putting into a package) available
+in your session. I’m going to divulge some of the
+essential bits of my own
+<a href="https://github.com/kevinushey/etc/blob/master/R/.Rprofile">.Rprofile</a>.</p>
+<section id="tldr" class="section level2">
+<h2 class="anchored" data-anchor-id="tldr">tl;dr</h2>
+<p>If you’re short on time, just trust me and put
+this in your <code>.Rprofile</code>. Otherwise, read on for
+motivation.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># warn on partial matches</span>
+<span class="hl-function">options</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">warnPartialMatchAttr</span> <span class="hl-operator">=</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-delimiter">,</span>
+        <span class="hl-variable-parameter">warnPartialMatchDollar</span> <span class="hl-operator">=</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-delimiter">,</span>
+        <span class="hl-variable-parameter">warnPartialMatchArgs</span> <span class="hl-operator">=</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># enable autocompletions for package names in</span>
+<span class="hl-comment"># `require()`, `library()`</span>
+<span class="hl-namespace">utils</span><span class="hl-operator">::</span><span class="hl-function">rc.settings</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">ipck</span> <span class="hl-operator">=</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># warnings are errors</span>
+<span class="hl-function">options</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">warn</span> <span class="hl-operator">=</span> <span class="hl-number">2</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># fancy quotes are annoying and lead to</span>
+<span class="hl-comment"># &#39;copy + paste&#39; bugs / frustrations</span>
+<span class="hl-function">options</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">useFancyQuotes</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+</section>
+<section id="essential-pieces" class="section level2">
+<h2 class="anchored" data-anchor-id="essential-pieces">Essential Pieces</h2>
+<p>These are things that I believe should exist in every
+<code>~/.Rprofile</code>; or, in other words, wish were default
+behaviour in <code>R</code>.</p>
+<ul>
+<li><code>utils::rc.settings(ipck = TRUE)</code>: Auto-complete
+package names in <code>require()</code> and <code>library()</code> calls.</li>
+</ul>
+<p><code>R</code> actually provides a mechanism for you to configure
+how many different types of autocompletions it provides
+for you. This is all hidden within <code>rc.settings()</code>, and
+you can see the various options available in the
+(surprisingly well written) <code>?rc.settings</code> help page.
+I’m not exactly sure why this option is disabled by
+default; perhaps to avoid issues that users with slow
+network drives might have? It certainly is useful when
+you’re trying to load certain long named
+<a href="http://master.bioconductor.org/packages/release/data/annotation/html/BSgenome.Hsapiens.UCSC.hg19.html">BioConductor packages</a>…</p>
+<ul>
+<li><code>options(warnPartialMatchAttr = TRUE)</code>: Warn on
+partial matching for the <code>attr()</code> function.</li>
+</ul>
+<p>One thing that is really quite … scary, is that <code>R</code>
+allows for partial matching in a number of places. This
+hallmarks the tension <code>R</code> has between an interactive
+statistical environment (where every keystroke depletes
+some cognitive energy you would rather expend on your
+current problem), and <code>R</code> as a programming language
+(where you would prefer that your programs be robust
+and work both now <em>and</em> in the future, with new data
+and new parameters).</p>
+<p>In general, I view this as a problem that auto-completion,
+<em>not</em> partial matching, should solve. But the
+fact that this code works without warnings by default
+is kind of terrifying:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;&quot;</span>
+<span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;SomeVariable&quot;</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">1</span>
+<span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;Some&quot;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 1</code></pre>
+</div>
+</div>
+<p>Thankfully, it’s possible to change this behaviour – it
+just seems a shame that this is not the default. Note
+that if there are <em>multiple</em> prefix matches, <code>R</code>
+pretends that neither of them exist (and doesn’t give
+you any warning, regardless):</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;SomeOtherVariable&quot;</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">2</span>
+<span class="hl-function">attr</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;Some&quot;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>NULL</code></pre>
+</div>
+</div>
+<p>So you can imagine the insidious kinds of bugs that
+could leak in if you actually <em>relied</em> on partial
+matching in your code. By the way – there’s a special
+place in the
+<a href="http://www.burns-stat.com/documents/books/the-r-inferno/"><code>R Inferno</code></a>
+for those of you that do.</p>
+<ul>
+<li><p><code>options(warnPartialMatchDollar = TRUE)</code>: Warn on
+partial matches for the <code>$</code> operator.</p>
+<p>Same as above – <code>$</code> performs partial matching by
+default; I’d rather <code>R</code> give me a warning.</p>
+</li>
+<li><p><code>options(warnPartialMatchArgs = TRUE)</code>: Warn on
+partial matches for function argument names.</p>
+<p>Yet again! All this partial matching gives me the
+heeby-jeebies. If only there a way we could make these
+errors…</p>
+</li>
+<li><p><code>options(warn = 2)</code>: Turn warnings into errors.</p>
+</li>
+</ul>
+<p>This is good practice to follow if you want to really
+write robust <code>R</code> code. Warnings are printed for a reason,
+and ignoring them is almost never the right response.
+If you <em>really</em> want to ignore a warning, you should
+silence the noisy function explicitly,
+with <code>suppressWarnings()</code>,
+and provide a nice big comment above why this was the
+correct solution.</p>
+<ul>
+<li><code>options(useFancyQuotes = FALSE)</code>: Turn off fancy
+quotes.</li>
+</ul>
+<p>I’ve seen a few novice programmers get frustrated
+because a path they copied from an <code>R</code> error message
+just wasn’t working – and it was because that path
+was printed and surrounded with fancy quotes, rather
+than just the regular quotes.</p>
+<section id="nice-to-haves" class="section level3">
+<h3 class="anchored" data-anchor-id="nice-to-haves">Nice-to-Haves</h3>
+<p>These ones are less essential, but I think are pretty
+darn useful to have. Firstly, if you haven’t done this
+already, you should prefer putting every object you
+create in your <code>.Rprofile</code> within its own environment,
+and then attaching that environment to the search path,
+like so:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">.__Rprofile_env__.</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">new.env</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">parent</span> <span class="hl-operator">=</span> <span class="hl-function">emptyenv</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment">## ... fill .__Rprofile_env__. with stuff ...</span>
+
+<span class="hl-function">attach</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">.__Rprofile_env__.</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Side note: I would say that this is one of the very
+few legitimate uses of <code>attach()</code>, but you should still
+make sure that anything you place in that environment
+is unlikely to mask functions in the packages you load.</p>
+<p>With that, let’s start filling our environment with
+some goodies!</p>
+</section>
+<section id="quickly-edit-your-.rprofile" class="section level3">
+<h3 class="anchored" data-anchor-id="quickly-edit-your-.rprofile">Quickly Edit your .Rprofile</h3>
+<p>A nice little trick for quickly opening your
+<code>~/.Rprofile</code> directly from <code>R</code> in your favorite
+editor:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment">### Use &#39;.Rprofile&#39; to quickly open your ~/.Rprofile</span>
+
+<span class="hl-comment"># Create an empty string with class &#39;__Rprofile__&#39;</span>
+<span class="hl-comment"># and assign it to our .__Rprofile.env__.</span>
+<span class="hl-comment">#</span>
+<span class="hl-comment"># Here, `class&lt;-`() is just a sneaky way of creating</span>
+<span class="hl-comment"># an object with some class all in one expression.</span>
+<span class="hl-function">assign</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;.Rprofile&quot;</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-function">`class&lt;-`</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&#39;&#39;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;__Rprofile__&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-variable-parameter">envir</span> <span class="hl-operator">=</span> <span class="hl-variable">.__Rprofile.env__.</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># Assign a print for the &quot;__Rprofile__&quot; class in that</span>
+<span class="hl-comment"># same environment. By printing the `.Rprofile` object,</span>
+<span class="hl-comment"># we actually go and edit it!</span>
+<span class="hl-function">assign</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;print.__Rprofile__&quot;</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-function">file.edit</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;~/.Rprofile&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-variable-parameter">envir</span> <span class="hl-operator">=</span> <span class="hl-variable">.__Rprofile.env__.</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>This one is nice for when you discover something new
+and decide that it just must live in your <code>.Rprofile</code>.
+So, you type <code>.Rpr&lt;TAB&gt;</code>, hit enter, the ‘print’
+method is invoked (calling <code>file.edit()</code>) and bam! You’re
+editing your <code>.Rprofile</code>. Neat trick, huh?</p>
+<p>You can further (ab)use this to also make your <code>R</code>
+session ‘feel’ like a shell. For example:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">pwd</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;&quot;</span>
+<span class="hl-function">class</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">pwd</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;__pwd__&quot;</span>
+<span class="hl-function">print.__pwd__</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-constant-builtin">...</span><span class="hl-punctuation-bracket">)</span> <span class="hl-function">print</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">getwd</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">pwd</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>/Users/kevinushey/git/blog</code></pre>
+<p>And now you know how to call functions without actually
+using the <code>()</code> symbols. Fun times!</p>
+</section>
+<section id="set-devtools-default-options" class="section level3">
+<h3 class="anchored" data-anchor-id="set-devtools-default-options">Set Devtools Default Options</h3>
+<p>Are you a package author? Do you want to be? Either way,
+you almost definitely want to be using
+<a href="https://github.com/hadley/devtools"><code>devtools</code></a> to
+help you along the way. Once you get into the groove
+of collecting common functionality into different
+packages, you want to be able to generate new projects
+with a particular template quickly and efficiently.</p>
+<p>You can use <code>devtools::create()</code> alongside some options
+set in your <code>.Rprofile</code> to automate this. For example,
+I have:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">options</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;devtools.desc&quot;</span> <span class="hl-operator">=</span> <span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-variable-parameter">Author</span> <span class="hl-operator">=</span> <span class="hl-operator">&lt;</span><span class="hl-variable">name</span><span class="hl-operator">&gt;</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">Maintainer</span> <span class="hl-operator">=</span> <span class="hl-function">paste0</span><span class="hl-punctuation-bracket">(</span><span class="hl-operator">&lt;</span><span class="hl-variable">name</span><span class="hl-operator">&gt;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot; &lt;&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-operator">&lt;</span><span class="hl-variable">email</span><span class="hl-operator">&gt;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;&gt;&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">License</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;MIT + file LICENSE&quot;</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">Version</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;0.0.1&quot;</span>
+<span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">options</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;devtools.name&quot;</span><span class="hl-error"> </span><span class="hl-operator">=</span><span class="hl-error"> </span><span class="hl-operator">&lt;</span><span class="hl-variable">name</span><span class="hl-operator">&gt;</span><span class="hl-error">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>which ensures that any new packages I create with
+<code>devtools::create()</code> are automatically set up with
+everything I need.</p>
+</section>
+<section id="print-library-paths-on-startup" class="section level3">
+<h3 class="anchored" data-anchor-id="print-library-paths-on-startup">Print Library Paths on Startup</h3>
+<p>I find this one somehow reassuring – I know where <code>R</code>
+will be looking for packages when I start my <code>R</code>
+session. Basically, we pretty-print the <code>.libPaths()</code>
+variable:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">.libPaths</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&gt;</span> <span class="hl-number">1</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">msg</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;Using libraries at paths:</span><span class="hl-string-escape">\n</span><span class="hl-string">&quot;</span>
+<span class="hl-punctuation-bracket">}</span> <span class="hl-keyword-conditional">else</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">msg</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;Using library at path:</span><span class="hl-string-escape">\n</span><span class="hl-string">&quot;</span>
+<span class="hl-punctuation-bracket">}</span>
+<span class="hl-variable">libs</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">paste</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;-&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">.libPaths</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">collapse</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;</span><span class="hl-string-escape">\n</span><span class="hl-string">&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">message</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">msg</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">libs</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">sep</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;&quot;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+</section>
+<section id="dont-let-r-blow-up-your-console" class="section level3">
+<h3 class="anchored" data-anchor-id="dont-let-r-blow-up-your-console">Don’t Let R Blow Up your Console</h3>
+<p>Did you really want to see all 10000 elements of that
+<code>list</code>? Probably not, right? Use:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">options</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">max.print</span> <span class="hl-operator">=</span> <span class="hl-number">100</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>to tune it down a bit.</p>
+</section>
+<section id="ending-remarks" class="section level3">
+<h3 class="anchored" data-anchor-id="ending-remarks">Ending Remarks</h3>
+<p>A last word on your <code>~/.Rprofile</code> – do not put anything
+in there that can modify the result in execution of
+others <code>R</code> code! As much as <code>stringsAsFactors = TRUE</code>
+is the worst default ever, putting
+<code>options(stringsAsFactors = FALSE)</code> is an even worse
+idea – because now the code you write is only
+executable by others who have also opted in to this
+option. Just bite the bullet and remember to use
+<code>stringsAsFactors = FALSE</code> whenever necessary.</p>
+<p>For most cases, I think any <code>R</code> code more than a
+couple lines deserves to live in a package. If it’s
+useful, other people deserve to be able to stumble
+upon it and easily use it too. And, if you decide
+to place some code in your <code>~/.Rprofile</code>, make sure
+it’s exclusively for interactive use – if the code
+you write depends on your <code>.Rprofile</code>, that’s a very
+bad sign.</p>
+<p>In my case, I collect these in a package
+<a href="https://github.com/kevinushey/Kmisc"><code>Kmisc</code></a> (which
+has unfortunately languished a bit recently), but it
+does have some nice utilities for interactive use.
+My personal favourite is <code>Kmisc::cat.cb()</code>, which lets
+you write an <code>R</code> object to the clipboard, – very
+useful if you want to copy and paste output from an
+object to somewhere else. The companion function,
+<code>Kmisc::scan.cb()</code>, reads data from the clipboard and
+into an <code>R</code> object – also quite handy for quick
+one-offs.</p>
+<p>Finally, if you haven’t already, I highly encourage you to:</p>
+<ol type="1">
+<li>Create your own <code>~/.Rprofile</code>,</li>
+<li>Put it in a public repository,</li>
+<li>Start collecting your own little bits of
+productivity helpers to save you precious seconds
+each day. They add up!</li>
+</ol>
+</section>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2017-01-04">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2017-01-04-parent-frames-and-backwards-compatibility.html">
+<title>Parent Frames and Backwards Compatibility – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Parent Frames and Backwards Compatibility</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">January 4, 2017</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>This post will be short and sweet – I wanted to discuss one of the techniques I used for preserving backwards compatibility with some functions in <a href="http://spark.rstudio.com/"><strong>sparklyr</strong></a> whose signature had changed, using some tricks for accessing + modifying the ‘parent frame’ of a function.</p>
+<p>The <strong>sparklyr</strong> package comes with a number of functions that interface with the <a href="https://spark.apache.org/docs/latest/ml-guide.html">Spark machine learning API</a>. An early incantation of the <code>ml_kmeans()</code> function had a signature like so (trimmed for readability):</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">ml_kmeans</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">max.iter</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-constant-builtin">...</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-comment"># call into Spark&#39;s kmeans implementation</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>However, this provided a bit of confusion – the R function most users are familiar with, <code>stats::kmeans()</code>, uses <code>iter.max</code> as the argument name for specification of a maximum number of iterations, rather than <code>max.iter</code>. I wanted to unify the <code>ml_kmeans()</code> signature with the <code>stats::kmeans()</code> signature without breaking existing code, and I wanted to do this as lazily as possible, and without forcing myself to document a redundant argument.</p>
+<p>I settled on this little bit of magic:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">ml_kmeans</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">iter.max</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-constant-builtin">...</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-function">ml_backwards_compatibility_api</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-comment"># call into Spark&#39;s kmeans implementation</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>In other words, the call to <code>ml_backwards_compatibility_api()</code> should just magically ‘fix up’ calls of the form <code>ml_kmeans(x, max.iter = 100)</code>, such that they behave as though the user had called <code>ml_kmeans(x, iter.max = 100)</code>. How can one measily function call accomplish this?</p>
+<p>There are three primary features of R that make this possible:</p>
+<ol type="1">
+<li><p>On execution, each function gets its own environment, where arguments + newly defined variables will live,</p>
+</li>
+<li><p>Functions can access the environments of their callers, using the <code>parent.frame()</code> function,</p>
+</li>
+<li><p>Named arguments in a function call not explicitly matched to a parameter will be coalesced into the <code>...</code> argument (when available).</p>
+</li>
+</ol>
+<p>Putting this together, let’s see what our implementation of <code>ml_backwards_compatibility_api()</code> might look like:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">ml_backwards_compatibility_api</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  
+  <span class="hl-comment"># access caller&#39;s environment</span>
+  <span class="hl-variable">envir</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parent.frame</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># access &#39;...&#39; from caller&#39;s environment</span>
+  <span class="hl-variable">dots</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">eval</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">quote</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span><span class="hl-constant-builtin">...</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">envir</span> <span class="hl-operator">=</span> <span class="hl-variable">envir</span><span class="hl-punctuation-bracket">)</span>
+  
+  <span class="hl-comment"># extract &#39;iter.max&#39; from caller&#39;s environment</span>
+  <span class="hl-variable">iter.max</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">envir</span><span class="hl-operator">$</span><span class="hl-variable">iter.max</span>
+  
+  <span class="hl-comment"># extract &#39;max.iter&#39; from dots of caller&#39;s environment</span>
+  <span class="hl-variable">max.iter</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">dots</span><span class="hl-operator">$</span><span class="hl-variable">max.iter</span>
+  
+  <span class="hl-comment"># if &#39;iter.max&#39; was not supplied, but &#39;iter.max&#39; was,</span>
+  <span class="hl-comment"># then overwrite &#39;iter.max&#39; with the value of &#39;max.iter&#39;</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-function">is.null</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">iter.max</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">&amp;&amp;</span> <span class="hl-operator">!</span><span class="hl-function">is.null</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">max.iter</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-function">assign</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;iter.max&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">max.iter</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">envir</span> <span class="hl-operator">=</span> <span class="hl-variable">envir</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Now, I can document the ‘official’ function signature using <code>iter.max</code>, but still support users who have written code using <code>max.iter</code> in future versions of <strong>sparklyr</strong>. Depending on how aggressive I want to be, I could deprecate the usage of <code>max.iter</code> in future versions of <strong>sparklyr</strong>, but now I can at least be confident that any users of <strong>sparklyr</strong> won’t see their code suddenly break with an update to <strong>sparklyr</strong>.</p>
+<p>We could, of course, have just implemented all this backwards-compatibility stuff inline at the start of the <code>ml_kmeans()</code> function as well. Why do I prefer this solution?</p>
+<ol type="1">
+<li><p>It minimizes pollution: rather than having multiple lines of code effectively unrelated to what <code>ml_kmeans()</code> does, we just have a single line of code calling a function that handles this for us behind the scenes;</p>
+</li>
+<li><p>This function can be re-used elsewhere. You could imagine that we might have other functions, e.g. <code>ml_linear_regression()</code>, that take a similarly-named <code>max.iter</code> argument. By dropping in this same function call, we get this unified backwards compatibility across all of our functions.</p>
+</li>
+<li><p>We can expand our <code>ml_backwards_compatibility_api()</code> function without fuss, and do so without requiring any changes in the functions where it is called (assuming, of course, we are disciplined on how we handle this non-standard evaluation!)</p>
+</li>
+</ol>
+<p>With R, the disciplined use of non-standard evaluation can lead to some very elegant solutions. As long as you’re comfortable with the bit of extra magic, allowing certain functions to modify the parent frame makes it possible to provide backwards compatibility in an API in a very clean way.</p>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

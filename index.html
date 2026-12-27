@@ -1,42 +1,342 @@
----
-layout: default
-title: Home
----
-
-<div class="posts">
-  {% for post in paginator.posts %}
-  <div class="post">
-    <h1 class="post-title">
-      <a href="{{ site.baseurl }}{{ post.url }}">
-        {{ post.title }}
-      </a>
-    </h1>
-
-  <span class="post-date">
-    Posted on <a href="{{ site.baseurl }}{{ post.url }}">{{ post.date | date: "%B %-d, %Y" }}</a>
-  </span>
-    {{ post.excerpt }}
-    <a href="{{ site.baseurl }}{{ post.url }}"><small>Read More &rarr;</small></a>
-
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<link rel="canonical" href="https://kevinushey.github.io/blog/index.html">
+<title>R and C++</title>
+<link rel="stylesheet" href="site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="styles.css">
+<meta name="quarto:offset" content="./">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="site_libs/listing/list.min.js?v=1efd7641f4c65889"></script>
+<script src="site_libs/listing/quarto-listing.js?v=48c09833376066bd"></script>
+<script src="site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="alternate" type="application/rss+xml" title="R and C++" href="index.xml">
+</head>
+<body class="nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="./"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
   </div>
-  <hr />
-  {% endfor %}
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+<h5 class="quarto-listing-category-title">Categories</h5>
+<div class="quarto-listing-category category-default">
+<div class="category" data-category="">All <span class="quarto-category-count">(15)</span></div>
+<div class="category" data-category="Y3Bw">cpp <span class="quarto-category-count">(2)</span></div>
+<div class="category" data-category="ZW5jb2Rpbmc=">encoding <span class="quarto-category-count">(1)</span></div>
+<div class="category" data-category="cg==">r <span class="quarto-category-count">(13)</span></div>
+<div class="category" data-category="cnN0dWRpbw==">rstudio <span class="quarto-category-count">(1)</span></div>
+</div>
 </div>
 
-<div class="pagination">
-  {% if paginator.next_page %}
-    <a class="pagination-item older" href="{{ site.baseurl }}/page{{paginator.next_page}}">Older</a>
-  {% else %}
-    <span class="pagination-item older">Older</span>
-  {% endif %}
-  {% if paginator.previous_page %}
-    {% if paginator.page == 2 %}
-      <a class="pagination-item newer" href="{{ site.baseurl }}">Newer</a>
-    {% else %}
-      <a class="pagination-item newer" href="{{ site.baseurl }}/page{{paginator.previous_page}}">Newer</a>
-    {% endif %}
-  {% else %}
-    <span class="pagination-item newer">Newer</span>
-  {% endif %}
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">R and C++</h1>
+</div>
+<div class="quarto-title-meta">
 </div>
 
+</header>
+
+
+<div id="listing-listing" class="quarto-listing quarto-listing-container-default" data-listing-rendered="1">
+<div class="list quarto-listing-default">
+<div class="quarto-post image-right" data-index="0" data-categories="cnN0dWRpbw==" data-listing-date-sort="1552089600000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="12" data-listing-word-count-sort="2275">
+<div class="body">
+<h3 id="the-rstudio-macos-rendering-bug" class="no-anchor listing-title"><a href="posts/2019-03-09-the-macos-rendering-bug.html" class="no-external">The RStudio macOS Rendering Bug</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cnN0dWRpbw=='); return false;">rstudio</div></div>
+<div class="delink listing-description">
+The RStudio v1.2 release is coming soon, and it’s been a long time coming. RStudio v1.1 was first released on July 20th, 2017, making this now over a year and a half since…
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Mar 9, 2019</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="1" data-categories="ciUyQ2VuY29kaW5n" data-listing-date-sort="1519171200000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="11" data-listing-word-count-sort="2021">
+<div class="body">
+<h3 id="string-encoding-and-r" class="no-anchor listing-title"><a href="posts/2018-02-21-string-encoding-and-r.html" class="no-external">String Encoding and R</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div><div class="listing-category" onclick="window.quartoListingCategory('ZW5jb2Rpbmc='); return false;">encoding</div></div>
+<div class="delink listing-description">
+This blog post is an attempt to explore, and answer, the surprisingly difficult question:
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Feb 21, 2018</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="2" data-categories="cg==" data-listing-date-sort="1483488000000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="3" data-listing-word-count-sort="523">
+<div class="body">
+<h3 id="parent-frames-and-backwards-compatibility" class="no-anchor listing-title"><a href="posts/2017-01-04-parent-frames-and-backwards-compatibility.html" class="no-external">Parent Frames and Backwards Compatibility</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+This post will be short and sweet – I wanted to discuss one of the techniques I used for preserving backwards compatibility with some functions in sparklyr whose signature…
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Jan 4, 2017</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="3" data-categories="cg==" data-listing-date-sort="1473811200000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="10" data-listing-word-count-sort="1806">
+<div class="body">
+<h3 id="pitfalls-in-writing-portable-c98-code" class="no-anchor listing-title"><a href="posts/2016-09-14-pitfalls-in-writing-portable-c++98-code.html" class="no-external">Pitfalls in Writing Portable C++98 Code</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+I’ve now made enough submissions to CRAN that
+have crashed and burned on Solaris, that I think it’s now time to put some of
+the pitfalls I’ve bumped into in writing. My goal…
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Sep 14, 2016</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="4" data-categories="cg==" data-listing-date-sort="1455235200000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="12" data-listing-word-count-sort="2225">
+<div class="body">
+<h3 id="top-down-operator-precedence-parsing-with-r" class="no-anchor listing-title"><a href="posts/2016-02-12-top-down-operator-precedence-parsing-with-r.html" class="no-external">Top-Down Operator Precedence Parsing with R</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+Parsers are a topic that have been brewing in the back of my
+head for a while now. Mainly, “how do I write one?” and “I
+really want to write one!”. There’s something very ……
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Feb 12, 2016</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="5" data-categories="Y3Bw" data-listing-date-sort="1453852800000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="7" data-listing-word-count-sort="1267">
+<div class="body">
+<h3 id="introduction-to-c-variadic-templates" class="no-anchor listing-title"><a href="posts/2016-01-27-introduction-to-c++-variadic-templates.html" class="no-external">Introduction to C++ Variadic Templates</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('Y3Bw'); return false;">cpp</div></div>
+<div class="delink listing-description">
+This is a friendly introduction to variadic templates
+(and thereby, variadic functions) in C++. We can use
+variadic functions to write functions that accept an
+arbitrary…
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Jan 27, 2016</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="6" data-categories="cg==" data-listing-date-sort="1448150400000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="7" data-listing-word-count-sort="1233">
+<div class="body">
+<h3 id="what-is-a-function" class="no-anchor listing-title"><a href="posts/2015-11-22-what-is-a-function.html" class="no-external">What is a Function?</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+Let’s investigate what, underneath the
+covers, an R function really is, and how
+the components are used when R evaluates
+a function. In doing so, we’ll take a
+number of…
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Nov 22, 2015</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="7" data-categories="ciUyQ2NwcA==" data-listing-date-sort="1445558400000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="2" data-listing-word-count-sort="304">
+<div class="body">
+<h3 id="c-unit-tests-for-r-packages" class="no-anchor listing-title"><a href="posts/2015-10-23-c++-unit-tests-for-r-packages.html" class="no-external">C++ Unit Tests for R Packages</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div><div class="listing-category" onclick="window.quartoListingCategory('Y3Bw'); return false;">cpp</div></div>
+<div class="delink listing-description">
+Are you familiar with testthat?
+It’s another package from the Hadleyverse that
+makes it easy (and fun!) to write unit tests
+for your R code. The tests you write…
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Oct 23, 2015</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="8" data-categories="cg==" data-listing-date-sort="1432425600000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="4" data-listing-word-count-sort="608">
+<div class="body">
+<h3 id="happy-tmux" class="no-anchor listing-title"><a href="posts/2015-05-24-happy-tmux.html" class="no-external">Happy tmux</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+I was recently introduced to the joys of
+tmux by
+a colleague, and felt like sharing a bit of
+what I learned.
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">May 24, 2015</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="9" data-categories="cg==" data-listing-date-sort="1428883200000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="11" data-listing-word-count-sort="2003">
+<div class="body">
+<h3 id="debugging-with-lldb" class="no-anchor listing-title"><a href="posts/2015-04-13-debugging-with-lldb.html" class="no-external">Debugging with LLDB</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+We talked about
+debugging with valgrind
+last time, and saw how we can catch an insidious kind
+of memory usage error called a segfault with its
+memcheck tool.
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Apr 13, 2015</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="10" data-categories="cg==" data-listing-date-sort="1428192000000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="6" data-listing-word-count-sort="1198">
+<div class="body">
+<h3 id="debugging-with-valgrind" class="no-anchor listing-title"><a href="posts/2015-04-05-debugging-with-valgrind.html" class="no-external">Debugging with Valgrind</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+Those of you who have attempted to write packages using
+C or C++ source code probably know this picture very
+well:
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Apr 5, 2015</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="11" data-categories="cg==" data-listing-date-sort="1422835200000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="7" data-listing-word-count-sort="1252">
+<div class="body">
+<h3 id="rprofile-essentials" class="no-anchor listing-title"><a href="posts/2015-02-02-rprofile-essentials.html" class="no-external">RProfile Essentials</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+If there’s something programmers love, it’s dotfiles.
+A rather nice trend on GitHub has been for users to
+include their
+dotfiles on a public repo
+(a great idea if you want…
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Feb 2, 2015</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="12" data-categories="cg==" data-listing-date-sort="1422057600000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="7" data-listing-word-count-sort="1356">
+<div class="body">
+<h3 id="understanding-.data.frame" class="no-anchor listing-title"><a href="posts/2015-01-24-understanding-data-frame-subsetting.html" class="no-external">Understanding [.data.frame</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+Welcome back! Last post,
+I looked at head.default and tail.default, and gave them
+a little bit of a hard time, but ultimately there’s nothing
+seriously wrong with their…
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Jan 24, 2015</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="13" data-categories="cg==" data-listing-date-sort="1420329600000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="6" data-listing-word-count-sort="1067">
+<div class="body">
+<h3 id="needless-inefficiencies-in-r-head-and-tail" class="no-anchor listing-title"><a href="posts/2015-01-04-needless-inefficiencies-1.html" class="no-external">Needless Inefficiencies in R – Head and Tail</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+This is part one of an unboundedly large number of parts
+investigating some of, what I’ll call,
+‘needless inefficiencies’ in R.
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Jan 4, 2015</span></p>
+</div>
+</div>
+<div class="quarto-post image-right" data-index="14" data-categories="cg==" data-listing-date-sort="1420243200000" data-listing-date-modified-sort="1798329600000" data-listing-file-modified-sort="1798329600000" data-listing-reading-time-sort="2" data-listing-word-count-sort="311">
+<div class="body">
+<h3 id="first-post" class="no-anchor listing-title"><a href="posts/2015-01-03-first-post.html" class="no-external">First Post!</a></h3>
+<div class="listing-categories"><div class="listing-category" onclick="window.quartoListingCategory('cg=='); return false;">r</div></div>
+<div class="delink listing-description">
+This is the first post for my
+R + knitr +
+jekyll + poole
+powered blog.
+</div>
+</div>
+<div class="metadata">
+<p><span class="listing-date">Jan 3, 2015</span></p>
+</div>
+</div>
+</div>
+<div class="listing-no-matching d-none">
+<p>No matching items</p>
+</div>
+<script>
+window.document.addEventListener("DOMContentLoaded", function (_event) {
+  const listingEl = window.document.getElementById("listing-listing");
+  if (!listingEl || !listingEl.querySelector(".list")) {
+    // No listing discovered, do not attach.
+    return;
+  }
+  const options = {"searchColumns":["listing-date","listing-title","listing-categories","listing-description"],"valueNames":["listing-date","listing-title","listing-categories","listing-description",{"data":["index"]},{"data":["categories"]},{"data":["listing-date-sort"]},{"data":["listing-file-modified-sort"]}]};
+  window['quarto-listings'] = window['quarto-listings'] || {};
+  window['quarto-listings']["listing-listing"] = new List("listing-listing", options);
+  if (window['quarto-listing-loaded']) {
+    window['quarto-listing-loaded']();
+  }
+});
+window.addEventListener('hashchange', () => {
+  if (window['quarto-listing-loaded']) {
+    window['quarto-listing-loaded']();
+  }
+});
+</script>
+</div>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

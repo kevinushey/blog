@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2015-10-23">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-10-23-c++-unit-tests-for-r-packages.html">
+<title>C++ Unit Tests for R Packages – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">C++ Unit Tests for R Packages</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+<div class="quarto-category">cpp</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">October 23, 2015</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>Are you familiar with <a href="http://r-pkgs.had.co.nz/tests.html">testthat</a>?
+It’s another package from the Hadleyverse that
+makes it easy (and fun!) to write unit tests
+for your R code. The tests you write look
+something like this:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">context</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;Package Feature&quot;</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-function">test_that</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;Feature works as expected&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">number</span> <span class="hl-operator">&lt;-</span> <span class="hl-namespace">package</span><span class="hl-operator">::</span><span class="hl-function">two_plus_two</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">expect_true</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">number</span> <span class="hl-operator">==</span> <span class="hl-number">4</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>This is a great interface for testing R
+code… but code in a package isn’t always
+R code. Wouldn’t it be nice if we could do
+something like this with our C / C++ code,
+as well?</p>
+<p>There are in fact a number of libraries for
+unit testing of C / C++ code, but there
+exists one that has a surprisingly
+similar interface to <code>testthat</code> –
+<a href="https://github.com/philsquared/Catch">Catch</a>.
+Catch lets you write unit tests of the form:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">#include</span> <span class="hl-string">&quot;catch.hpp&quot;</span>
+
+<span class="hl-type">int</span> <span class="hl-function">twoPlusTwo</span>() {
+  <span class="hl-keyword">return</span> <span class="hl-number">2</span> <span class="hl-operator">+</span> <span class="hl-number">2</span><span class="hl-delimiter">;</span>
+}
+
+<span class="hl-function">TEST_CASE</span>(<span class="hl-string">&quot;Two plus two is four&quot;</span>, <span class="hl-string">&quot;[arith]&quot;</span>) {
+  <span class="hl-function">REQUIRE</span>(<span class="hl-function">twoPlusTwo</span>() <span class="hl-operator">==</span> <span class="hl-number">4</span>)<span class="hl-delimiter">;</span>
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>This looks surprisingly <code>testthat</code>-like, but it’s
+not quite there. There’s also the baggage of
+figuring out how to compile and run the test
+executable, which is just not fun.</p>
+<p>Fortunately, the development version of
+<code>testthat</code> now bundles <code>Catch</code> and makes it
+super easy to create and run Catch unit
+tests as a part of your regular R package
+development workflow. Give it a shot in
+your own package:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-namespace">devtools</span><span class="hl-operator">::</span><span class="hl-function">install_github</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;hadley/testthat&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-namespace">testthat</span><span class="hl-operator">::</span><span class="hl-function">use_catch</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>This will add the necessary test
+infrastructure to your package. And now,
+voila, when you test your package (say, by
+pressing <code>Ctrl + Shift + T</code> in RStudio),
+any Catch unit tests found in the the C++
+files contained in your <code>src/</code> folder will
+automatically be run. How slick is that?</p>
+<p>The format of your C++ unit tests is (using
+some handy <code>#define</code>s) is of the form:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode cpp"><code class="sourceCode cpp"><span class="hl-keyword">#include</span> <span class="hl-string">&lt;testthat.h&gt;</span>
+
+<span class="hl-type">int</span> <span class="hl-function">twoPlusTwo</span>() {
+  <span class="hl-keyword">return</span> <span class="hl-number">2</span> <span class="hl-operator">+</span> <span class="hl-number">2</span><span class="hl-delimiter">;</span>
+}
+
+<span class="hl-function">context</span>(<span class="hl-string">&quot;Arithmetic&quot;</span>) {
+  <span class="hl-function">test_that</span>(<span class="hl-string">&quot;Two plus two is four&quot;</span>) {
+    <span class="hl-function">expect_true</span>(<span class="hl-function">twoPlusTwo</span>() <span class="hl-operator">==</span> <span class="hl-number">4</span>)<span class="hl-delimiter">;</span>
+  }
+}</code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>That’s virtually identical to the R code
+formulation, barring some changes in where
+the braces show up. You can see how <code>testthat</code>
+itself tests some example code
+<a href="https://github.com/hadley/testthat/blob/master/src/test-catch.cpp">here</a>.</p>
+<p>With this, I hope that unit testing of
+compiled code in an R package will become
+just as easy (and fun) as testing of the
+R code itself. Test and be happy!</p>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

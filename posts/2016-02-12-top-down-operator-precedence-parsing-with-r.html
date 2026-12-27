@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="quarto-rust-2.0.55">
+<meta name="dcterms.date" content="2016-02-12">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2016-02-12-top-down-operator-precedence-parsing-with-r.html">
+<title>Top-Down Operator Precedence Parsing with R – R and C++</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-lg" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Top-Down Operator Precedence Parsing with R</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">February 12, 2016</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>Parsers are a topic that have been brewing in the back of my
+head for a while now. Mainly, “how do I write one?” and “I
+really want to write one!”. There’s something very … zen,
+about the idea of writing a program that understands how to
+read and interpret another program.</p>
+<p>However, I’ve found parser theory to be fairly hard to
+understand – it’s been like fitting a square peg into a
+round brain for me. It doesn’t help
+that the existing literature is <a href="https://en.wikipedia.org/wiki/Compilers:_Principles,_Techniques,_and_Tools#Second_edition">quite technical</a>,
+and (IMHO) there is not much accessible literature that
+attempts to bridge the gap between formal computer science
+and software engineering. It also doesn’t help that parsers
+are widely considered a solved problem in computer science,
+so many aren’t really interested in talking about them
+anymore – just throw
+<a href="https://en.wikipedia.org/wiki/Flex_lexical_analyser">flex</a>
+and <a href="https://en.wikipedia.org/wiki/GNU_bison">bison</a> at your
+language and call it a day.</p>
+<p>However, I first gained hope that I might one day be able to
+write my own parser, when I learned about
+<a href="https://en.wikipedia.org/wiki/Recursive_descent_parser">recursive descent parsing</a>.
+These are relatively simple to understand, as long as
+you can write down a specification of your language in
+<a href="https://en.wikipedia.org/wiki/Extended_Backus%E2%80%93Naur_Form">Extended Backus-Naur Form</a>.
+EBNF is used to describe a language with a set of rules,
+which read quite naturally. For example, we could have a
+rule for R function definitions written as:</p>
+<pre><code>&lt;function&gt;: &#39;function&#39; &#39;(&#39; &lt;arg-list&gt; &#39;)&#39; &lt;expression&gt;</code></pre>
+<p>where <code>&lt;arg-list&gt;</code> and <code>&lt;expression&gt;</code> are also rules
+defining what an argument list and an expression can look
+like, respectively. In other words, a function in the R
+language is specified first with a <code>function</code> token, then
+with an opening parenthesis <code>(</code> token, then with a (possibly
+empty) argument list, which is then enclosed by a closing
+parenthesis <code>)</code> token, which is finally followed by a
+(non-empty) function body expression.</p>
+<p>Given this, we could write the following pseudo-ish code to
+parse the function. <code>check()</code> is used to validate a token’s
+contents, and then advance (behind the scenes) to the next
+token.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">parseFunction</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-function">check</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;function&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">check</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;(&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">arglist</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseArgList</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">check</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;)&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">body</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">call</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;function&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">arglist</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">body</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Don’t think too much about how the above is implemented,
+just focus on the code’s structure. The routine walks over
+tokens, checking them as it goes, and calls parse
+subroutines to get the argument list + expression as
+necessary. The point I want to make here is that the code
+you write when implementing a recursive-descent parser
+mimics the EBNF grammar very closely – this is a very nice
+property, which makes the parser very easy to write and
+reason about. I promise that the code you would write, or
+see, in a true implementation would be very similar to this.</p>
+<p>Unfortunately, recursive descent becomes quite clumsy when
+it comes to handling operator precedence (e.g. expressing
+that <code>/</code> and <code>*</code> have higher precendece than <code>+</code> and <code>-</code>).
+In a recursive-descent context, this is handled by having a
+separate rule for each operator precedence level, e.g. in
+defining <code>&lt;expr&gt;</code>, we would have to write something like:</p>
+<pre><code>&lt;expression&gt; = [&quot;+&quot;|&quot;-&quot;] &lt;term&gt; {(&quot;+&quot;|&quot;-&quot;) &lt;term&gt;} .
+&lt;term&gt;       = &lt;factor&gt; {(&quot;*&quot;|&quot;/&quot;) &lt;factor&gt;} .
+&lt;factor&gt;     = &lt;symbol&gt;
+             | &lt;number&gt;</code></pre>
+<p>This implies having these (in my mind, bogus) names that
+differentiate what the rule handling <code>+</code> and <code>-</code>s is, and
+the rule handling <code>*</code> and <code>/</code> is. This also implies a
+separate function for each of these rules (e.g.
+<code>parseTerm()</code>, <code>parseFactor()</code>). You could imagine this
+being a huge pain – for example, in R, we have 18 different
+operator groups + precedence classes. Do you want to write
+18 different functions for parsing each of these? I
+certainly don’t! It also implies our parser will be
+inefficient, as parsing an operator can require deep
+recursions until the appropriate rule is found.</p>
+<p>With that, I had somewhat given up hope on recursive-descent
+parsing. It’s obviously <em>doable</em> to implement an entirely
+recursive-descent based parser for a language, but it’s
+boring, unwieldy, and slow.</p>
+<p>And then I discovered <strong>top-down operator precedence (TDOP)</strong>
+parsers (also called <a href="https://en.wikipedia.org/wiki/Pratt_parser">Pratt parsers</a>,
+named for Vaughan Pratt, who introduced this in his 1973 paper <a href="http://dl.acm.org/citation.cfm?id=512931">Top-Down Operator Precedence</a>.)
+This is a parsing technique that handles operator
+precedence, both unary and binary, in an extremely elegant,
+clean, and performant fashion. I stumbled upon it when I
+learned about
+<a href="https://en.wikipedia.org/wiki/JSLint">JSLint</a> (a program
+that identifies ‘code smells’ in JavaScript programs) and
+the <a href="http://javascript.crockford.com/tdop/tdop.html">article in which Douglas Crockford</a>
+describes how he used top-down operator precedence parsing
+to implement it.</p>
+<p>However, Crockford’s article rubs me the wrong way in a few
+places, with the use of technical terms like <code>led</code> (‘left
+denotation’) and <code>nud</code> (‘null denotation’) which are opaque
+enough that my brain hiccups whenever I see them. That said,
+even if my blog post is (hopefully) a more accessible
+introduction, I highly recommend that you read Crockford’s
+article next. Alternatively (hat tip to <a href="https://twitter.com/tjmahr"><span class="citation" data-cites="tjmahr">@tjmahr</span></a>), you
+can watch Douglas Crockford’s recent video <a href="https://www.youtube.com/watch?v=Nlqv6NtBXcA">Syntaxation</a>,
+where he discusses TDOP parsing (we share a similar love
+of the core of TDOP).</p>
+<p>I think the core concepts behind TDOP parsers can be
+expressed much more plainly. So, here goes. In a language,
+there are two kinds of symbols:</p>
+<ol type="1">
+<li><p>Symbols that ‘start’ an expression (S), and</p>
+</li>
+<li><p>Symbols that ‘continue’ an expression (C).</p>
+<p>For example, given the program below we could denote the symbols:</p>
+</li>
+</ol>
+<pre><code>- x + y * - 4
+S S C S C S S</code></pre>
+<p>Note that both unary operators and variables can be
+encountered at the start of an expression. The binary
+operators <code>+</code> and <code>*</code> serve to continue, or join, the
+expression (such that the program above is indeed a single
+expression). Whether an operator is considered unary or
+binary depends on whether it’s encountered at the ‘start’ or
+‘middle’ of an expression.</p>
+<p>We’re going to have two functions for handling parses in the
+‘start’ and ‘continue’ states – I’ll name them now, but
+we’ll develop implementations later.</p>
+<ul>
+<li><code>parseExpressionStart()</code>: parse routine for tokens that ‘start’ expressions,</li>
+<li><code>parseExpressionContinuation()</code>: parse routine for tokens that ‘continue’ expressions.</li>
+</ul>
+<p>Armed with this basis, let’s consider how we could write a
+parser for a super simple calculator language. In our
+language, we will have integers <code>[0-9]+</code>, and the binary
+operators <code>+</code> and <code>*</code>, where <code>*</code> has a higher precedence
+than <code>+</code>. It’s a tiny language, but has just enough to
+force us to properly handle operator precedence, and once
+that’s a solved problem, everything else will fall out
+naturally.</p>
+<p>Unfortunately, we can’t implement a parser without a
+tokenizer, so let’s get this out of the way first. Briefly,
+a tokenizer splits a program (as a string) into the base
+syntactic elements (tokens) that make up the language. We’ll
+have three functions that handle tokenization:</p>
+<ul>
+<li><code>tokenize()</code>: takes a program as a string, and returns a tokenized representation,</li>
+<li><code>current()</code>: returns the current active token, and</li>
+<li><code>consume()</code>: returns the current token, and also advances the token index.</li>
+</ul>
+<p>Let’s implement a simple, crude tokenizer:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># Global state. Icky, I know, but keeps it simple.</span>
+<span class="hl-variable">tokens</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">index</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">0</span>
+
+<span class="hl-comment"># Tokenize our document by splitting on whitespace.</span>
+<span class="hl-function">tokenize</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">program</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">tokens</span> <span class="hl-operator">&lt;&lt;-</span> <span class="hl-function">unlist</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">strsplit</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">program</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;</span><span class="hl-string-escape">\\</span><span class="hl-string">s+&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">index</span>  <span class="hl-operator">&lt;&lt;-</span> <span class="hl-number">1</span>
+  <span class="hl-variable">tokens</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">index</span><span class="hl-punctuation-bracket">]</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Get the current token.</span>
+<span class="hl-function">current</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">tokens</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">index</span><span class="hl-punctuation-bracket">]</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Get the current token, and advance to the next.</span>
+<span class="hl-function">consume</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">current</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">index</span> <span class="hl-operator">&lt;&lt;-</span> <span class="hl-variable">index</span> <span class="hl-operator">+</span> <span class="hl-number">1</span>
+  <span class="hl-variable">token</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Exercise the tokenizer</span>
+<span class="hl-variable">program</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;1 + 2 * 3 + 4 * 5 + 6&quot;</span>
+<span class="hl-function">tokenize</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">program</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;1&quot;</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] &quot;1&quot; &quot;+&quot; &quot;2&quot;</code></pre>
+</div>
+</div>
+<p>Clunky, but this will be enough to power our parser. So
+let’s get back to the fun stuff.</p>
+<p>Now, I’m going to show you the top-level parse routine. Hold
+on to something, because this is going to be rad. With
+operator-precedence parsing, our parse routine can be
+expressed in an incredibly simple, elegant form. Honestly,
+it’s one of the most elegant ways of solving a problem that
+I’ve ever seen – I don’t often call algorithms beautiful,
+but this one is. We can implement our top-level parse
+routine in just 4 lines of code:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">parseExpression</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">precedence</span> <span class="hl-operator">=</span> <span class="hl-number">0</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">node</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpressionStart</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-repeat">while</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">precedence</span> <span class="hl-operator">&lt;</span> <span class="hl-function">binaryPrecedence</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">current</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-variable">node</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpressionContinuation</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">node</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">node</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>This is the engine that gives us a parser that understands
+binary precedence. Seriously. Yes, a single function with a
+4-line function body and we have something that will be able
+to understand binary precedence. We’ve escaped from the
+recursion hell that pure recursive-descent parsers have when
+attempting to handle operator precedence. Even more, this
+basis will handle new extensions to our language with no
+problem at all, as you’ll see later. This is the holy grail
+upon which we can build our parser, and everything will just
+come together cleanly.</p>
+<p>Let’s ignore how it works for now, and just assume that it
+will work. Now, let’s talk about our supporting cast. First,
+<code>parseExpressionStart()</code>. For our simple calculator, the
+only syntactic element in the language that can occur at the
+start of an expression is an integer (we don’t have unary
+operators yet), so we just accept that:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">parseExpressionStart</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">as.numeric</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Next, our parse routine for things that continue an
+expression – for our simple calculator, this is either a
+<code>+</code> or a <code>*</code>. The key part is that this routine will
+generate a <code>call()</code> object, with the current binary operator
+as the ‘head’, the node passed in as the first child, and
+the result of a recursive call to <code>parseExpression()</code> as the
+second child. Note that we pass down the binary precedence
+of that operator as well:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">parseExpressionContinuation</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">node</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">call</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">node</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">binaryPrecedence</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Finally, our <code>binaryPrecedence()</code> function will report the
+precedence of a binary operator. We include the default <code>0</code>
+case to handle when we reach the end of our input stream –
+this signals the parse engine to stop trying to continue, or
+join, expressions.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">binaryPrecedence</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">token</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-function">switch</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;+&quot;</span> <span class="hl-operator">=</span> <span class="hl-number">10</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;*&quot;</span> <span class="hl-operator">=</span> <span class="hl-number">20</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">0</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>Now, let’s put this all together with a working example. The
+following chunk is a complete implementation of the parser
+for our simple calculator program, and the implementation
+isn’t even 50 lines of code!</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">tokens</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">index</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">0</span>
+
+<span class="hl-function">tokenize</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">program</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">tokens</span> <span class="hl-operator">&lt;&lt;-</span> <span class="hl-function">unlist</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">strsplit</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">program</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;</span><span class="hl-string-escape">\\</span><span class="hl-string">s+&quot;</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">index</span> <span class="hl-operator">&lt;&lt;-</span> <span class="hl-number">1</span>
+  <span class="hl-variable">tokens</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-function">current</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">tokens</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">index</span><span class="hl-punctuation-bracket">]</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-function">consume</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">current</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">index</span> <span class="hl-operator">&lt;&lt;-</span> <span class="hl-variable">index</span> <span class="hl-operator">+</span> <span class="hl-number">1</span>
+  <span class="hl-variable">token</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-function">parseExpressionContinuation</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">node</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">call</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-variable">node</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">binaryPrecedence</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Parsing routine that is executed for syntactic</span>
+<span class="hl-comment"># elements that can begin an expression. For our</span>
+<span class="hl-comment"># simple calculator, this is just the number as-is.</span>
+<span class="hl-function">parseExpressionStart</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">as.numeric</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># The parse engine, beautiful and glorious in its</span>
+<span class="hl-comment"># simplicity. Given a precedence &#39;precedence&#39;,</span>
+<span class="hl-comment"># parses an expression.</span>
+<span class="hl-function">parseExpression</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">precedence</span> <span class="hl-operator">=</span> <span class="hl-number">0</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">node</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpressionStart</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-repeat">while</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">precedence</span> <span class="hl-operator">&lt;</span> <span class="hl-function">binaryPrecedence</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">current</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-variable">node</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpressionContinuation</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">node</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">node</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Our entry-point for parsing programs.</span>
+<span class="hl-function">parse</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">program</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">tokens</span> <span class="hl-operator">&lt;&lt;-</span> <span class="hl-function">tokenize</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">program</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">index</span> <span class="hl-operator">&lt;&lt;-</span> <span class="hl-number">1</span>
+  <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Run it!</span>
+<span class="hl-variable">program</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;1 + 2 * 3 + 4 * 5 + 6&quot;</span>
+<span class="hl-variable">ast</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parse</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">program</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">ast</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>1 + 2 * 3 + 4 * 5 + 6</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">eval</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">ast</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">==</span> <span class="hl-number">1</span> <span class="hl-operator">+</span> <span class="hl-number">2</span> <span class="hl-operator">*</span> <span class="hl-number">3</span> <span class="hl-operator">+</span> <span class="hl-number">4</span> <span class="hl-operator">*</span> <span class="hl-number">5</span> <span class="hl-operator">+</span> <span class="hl-number">6</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+</div>
+<p>God, I love it! It may be a simple language, but with less
+than 50 lines of code we have a fully functioning parser.</p>
+<p>Now, let’s think a bit about how it all works. Let’s trace
+out what happens when we get a <code>parseExpression()</code> call.
+Let’s look at our engine, but let’s trace what happens
+behind the scenes using R’s <code>trace()</code> function.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># A tracer that prints the context for each call.</span>
+<span class="hl-comment"># Ignore the ugliness.</span>
+<span class="hl-variable">n</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">sys.calls</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">tracer</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">quote</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">indent</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">paste</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">rep.int</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">sys.calls</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">-</span> <span class="hl-variable">n</span> <span class="hl-operator">-</span> <span class="hl-number">5</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">collapse</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;    &quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">output</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">capture.output</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">print</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">sys.call</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">sys.parent</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">4</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">cat</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;(&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">current</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;): &quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">indent</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">output</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;</span><span class="hl-string-escape">\n</span><span class="hl-string">&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">sep</span> <span class="hl-operator">=</span> <span class="hl-string">&quot;&quot;</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># Apply tracers</span>
+<span class="hl-function">invisible</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">trace</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">parseExpression</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">tracer</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">print</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">invisible</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">trace</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">parseExpressionStart</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">tracer</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">print</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">invisible</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">trace</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">parseExpressionContinuation</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">tracer</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">print</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># Run our parser</span>
+<span class="hl-function">parse</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;1 + 2 * 3 + 4&quot;</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>(1): parseExpression()
+(1):     parseExpressionStart()
+(+):     parseExpressionContinuation(node)
+(2):         parseExpression(binaryPrecedence(token))
+(2):             parseExpressionStart()
+(*):             parseExpressionContinuation(node)
+(3):                 parseExpression(binaryPrecedence(token))
+(3):                     parseExpressionStart()
+(+):     parseExpressionContinuation(node)
+(4):         parseExpression(binaryPrecedence(token))
+(4):             parseExpressionStart()</code></pre>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>1 + 2 * 3 + 4</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
+<span class="hl-comment"># Clean up</span>
+<span class="hl-function">untrace</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">parseExpression</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">untrace</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">parseExpressionStart</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">untrace</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">parseExpressionContinuation</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+</div>
+<p>It’s pretty nifty that the tracer output basically mimics
+the structure of the actual AST that we receive at the end.
+The main thing to notice is how the recursion begins, and
+ends – starting at the first
+<code>parseExpressionContinuation()</code>, note that the <code>*</code> call
+becomes a child of that node. Because <code>*</code> has a higher
+precedence, it binds more tightly, and so it indeed binds
+<code>2</code> rather than letting <code>+</code> take it. Similarly, the <code>*</code> gets
+ownership of <code>3</code> over the following <code>+</code> operator. It’s still
+tough for me to wrap my head around it, but this helps.</p>
+<p>Let’s now start extending our language. The foundations are
+solid enough that we can easily extend our parser. Let’s
+first start by making our parser more generic – we’ll
+abstract out the concept of operators and precedence:</p>
+<ol type="1">
+<li><p>We’ll create a <code>PRECEDENCE</code> object that maps the set of
+available unary and binary operators, and associates
+them with a precedence,</p>
+</li>
+<li><p>We’ll have separate <code>unaryPrecedence()</code> and <code>binaryPrecedence()</code>
+functions for retrieving these precedences, and</p>
+</li>
+<li><p>We’ll augment our <code>parseExpressionStart()</code> function to handle
+unary operators.</p>
+</li>
+</ol>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># Store a precedence table, that maps unary and</span>
+<span class="hl-comment"># binary operators to their associated precedences.</span>
+<span class="hl-variable">PRECEDENCE</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-variable-parameter">unary</span> <span class="hl-operator">=</span> <span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;+&quot;</span> <span class="hl-operator">=</span> <span class="hl-number">100</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;-&quot;</span> <span class="hl-operator">=</span> <span class="hl-number">100</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">binary</span> <span class="hl-operator">=</span> <span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;+&quot;</span> <span class="hl-operator">=</span> <span class="hl-number">10</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;-&quot;</span> <span class="hl-operator">=</span> <span class="hl-number">10</span><span class="hl-punctuation-delimiter">,</span>
+                <span class="hl-string">&quot;*&quot;</span> <span class="hl-operator">=</span> <span class="hl-number">20</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">&quot;/&quot;</span> <span class="hl-operator">=</span> <span class="hl-number">20</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># Get the precedence of a unary operator.</span>
+<span class="hl-function">unaryPrecedence</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">token</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span> <span class="hl-operator">%in%</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">PRECEDENCE</span><span class="hl-operator">$</span><span class="hl-variable">unary</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-variable">PRECEDENCE</span><span class="hl-operator">$</span><span class="hl-variable">unary</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">]]</span>
+  <span class="hl-keyword-conditional">else</span>
+    <span class="hl-number">0</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Get the precedence of a binary operator.</span>
+<span class="hl-function">binaryPrecedence</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">token</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span> <span class="hl-operator">%in%</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">PRECEDENCE</span><span class="hl-operator">$</span><span class="hl-variable">binary</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-variable">PRECEDENCE</span><span class="hl-operator">$</span><span class="hl-variable">binary</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">]]</span>
+  <span class="hl-keyword-conditional">else</span>
+    <span class="hl-number">0</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-function">parseExpressionContinuation</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">node</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">call</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-variable">node</span><span class="hl-punctuation-delimiter">,</span>
+       <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">binaryPrecedence</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Note that our &#39;parseExpressionStart()&#39; now</span>
+<span class="hl-comment"># accepts both unary operators (by checking the</span>
+<span class="hl-comment"># precedence table) as well as plain numbers.</span>
+<span class="hl-function">parseExpressionStart</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span> <span class="hl-operator">%in%</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">PRECEDENCE</span><span class="hl-operator">$</span><span class="hl-variable">unary</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-function">call</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">unaryPrecedence</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">else</span>
+    <span class="hl-function">as.numeric</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-function">parseExpression</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">precedence</span> <span class="hl-operator">=</span> <span class="hl-number">0</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">node</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpressionStart</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-repeat">while</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">precedence</span> <span class="hl-operator">&lt;</span> <span class="hl-function">binaryPrecedence</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">current</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-variable">node</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpressionContinuation</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">node</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">node</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Run it!</span>
+<span class="hl-variable">program</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;- + 1 + - 2 * 3 / + 4 * 5 / + + + - - - 6&quot;</span>
+<span class="hl-variable">ast</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parse</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">program</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">ast</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>-+1 + -2 * 3/+4 * 5/+++---6</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">eval</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">ast</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">==</span> <span class="hl-function">eval</span><span class="hl-punctuation-bracket">(</span><span class="hl-namespace">base</span><span class="hl-operator">::</span><span class="hl-function">parse</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">text</span> <span class="hl-operator">=</span> <span class="hl-variable">program</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+</div>
+<p>We’ve extended our language to handle unary operators,
+as well as the operators <code>*</code> and <code>/</code>. Something that’s
+even cooler is, since our parser is now entirely powered
+by the precedence table, we could even modify that
+table <em>at run time</em> to introduce new syntax into the
+language. Look, <code>|&gt;</code> is an operator now!</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">PRECEDENCE</span><span class="hl-operator">$</span><span class="hl-variable">binary</span><span class="hl-punctuation-bracket">[[</span><span class="hl-string">&quot;|&gt;&quot;</span><span class="hl-punctuation-bracket">]]</span> <span class="hl-operator">&lt;-</span> <span class="hl-number">5</span>
+<span class="hl-variable">program</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;1 |&gt; 2 |&gt; 3&quot;</span>
+<span class="hl-function">parse</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">program</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>`|&gt;`(`|&gt;`(1, 2), 3)</code></pre>
+</div>
+</div>
+<p>That’s goddamn rad.</p>
+<p>What about control flow and custom forms, you ask? What
+if I want to turn my calculator into a real programming
+language? These fit easily as well, and this is where our
+recursive-descent style routines come in. The key thing
+to realize is that these control flow constructs are just
+special things that can ‘start’ an expression. So, they
+need code that lives in <code>parseExpressionStart()</code>. Here’s
+what that might look like for an R <code>while</code> loop:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># Checks and consumes on success</span>
+<span class="hl-function">check</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">token</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-function">stopifnot</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span> <span class="hl-operator">==</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-function">parseWhile</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-function">check</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;(&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">condition</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">check</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;)&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">expression</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">call</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;while&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">condition</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">expression</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-function">parseExpressionStart</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span> <span class="hl-operator">==</span> <span class="hl-string">&quot;while&quot;</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-function">parseWhile</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">else</span> <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span> <span class="hl-operator">%in%</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">PRECEDENCE</span><span class="hl-operator">$</span><span class="hl-variable">unary</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-function">call</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">unaryPrecedence</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">else</span>
+    <span class="hl-function">as.numeric</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-variable">program</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;1 + while ( 1 ) 2 + 3&quot;</span>
+<span class="hl-function">parse</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">program</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>1 + while (1) 2 + 3</code></pre>
+</div>
+</div>
+<p>You know what? Let’s go all out and make it possible to
+add custom constructs <em>at runtime</em>!</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># Built-in constructs...</span>
+<span class="hl-variable">CONSTRUCTS</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;while&quot;</span> <span class="hl-operator">=</span> <span class="hl-variable">parseWhile</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-comment"># Add our own!</span>
+<span class="hl-variable">CONSTRUCTS</span><span class="hl-punctuation-bracket">[[</span><span class="hl-string">&quot;unless&quot;</span><span class="hl-punctuation-bracket">]]</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-function">check</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;(&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">condition</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">check</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;)&quot;</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">expression</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">call</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">&quot;unless&quot;</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">condition</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">expression</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-comment"># Augment our &#39;parseExpressionStart()&#39; function to</span>
+<span class="hl-comment"># accept custom constructs.</span>
+<span class="hl-function">parseExpressionStart</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span> <span class="hl-punctuation-bracket">{</span>
+  <span class="hl-variable">token</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">consume</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span> <span class="hl-operator">%in%</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">CONSTRUCTS</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-variable">CONSTRUCTS</span><span class="hl-punctuation-bracket">[[</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">]]</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">else</span> <span class="hl-keyword-conditional">if</span> <span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span> <span class="hl-operator">%in%</span> <span class="hl-function">names</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">PRECEDENCE</span><span class="hl-operator">$</span><span class="hl-variable">unary</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+    <span class="hl-function">call</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">parseExpression</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">unaryPrecedence</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-keyword-conditional">else</span>
+    <span class="hl-function">as.numeric</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">token</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span>
+
+<span class="hl-variable">program</span> <span class="hl-operator">&lt;-</span> <span class="hl-string">&quot;unless ( 1 ) 2 * 3&quot;</span>
+<span class="hl-function">parse</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">program</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>unless(1, 2 * 3)</code></pre>
+</div>
+</div>
+<p>We now have a mechanism for <em>building a language at runtime</em>.
+Mind-blowing! You could imagine taking this to the logical
+extreme and implementing an R parser – <em>in R</em> – with your
+own runtime extensions.</p>
+<p>Hopefully after walking through with me, you can see just
+how exciting and awesome Pratt parsers truly are. Simple,
+elegant, extensive, and performant… these are, in my mind,
+the unicorns of the parser world, and it’s no surprise that
+<code>gcc</code> and <code>clang</code> use their own custom-built parsers built
+with this same model.</p>
+<p>What have I left out? There’s a few things:</p>
+<ol type="1">
+<li>Left-associativity vs. right-associativity of operators,</li>
+<li>Handling and reporting errors (give up? attempt to fix up and continue to parse?),</li>
+<li>What signals the ‘end’ of an expression?</li>
+<li>Function calls.</li>
+</ol>
+<p>I’ll direct you to the ‘Further Reading’ for 1), and your
+own devices for 2), 3) and 4).</p>
+<p>One thing you might notice about 3) is that our parser
+doesn’t actually care – it could easily just parse <code>1 + 2 3 + 4 5 + 6</code> as 3 separate expressions, but to be nice to the
+programmer, we typically force expressions to be separated
+with <code>;</code> or a newline or some other delimiter.</p>
+<p>Finally, a hint for 4), though: you can either implement
+your own custom parse routine for functions, or you can
+treat <code>(</code> as a binary operator, with the restriction that it
+must find an enclosing <code>)</code> when you finish parsing.</p>
+<p>But honestly, this is the core of it – the rest is your own
+extensions. Parse on!</p>
+<section id="further-reading" class="section level2">
+<h2 class="anchored" data-anchor-id="further-reading">Further Reading</h2>
+<p>This blog post is highly inspired by the following posts, but
+of course presents its implementation in R.</p>
+<ul>
+<li><p><a href="https://www.youtube.com/watch?v=Nlqv6NtBXcA">Syntaxation</a>: Douglas Crockford’s talk re: TDOP.</p>
+</li>
+<li><p><a href="http://javascript.crockford.com/tdop/tdop.html">Top Down Operator Precedence</a>: Douglas Crockford’s use of TDOP in JSLint.</p>
+</li>
+<li><p><a href="http://eli.thegreenplace.net/2010/01/02/top-down-operator-precedence-parsing">Top-down Operator Precedence Parsing</a>: TDOP in Python.</p>
+</li>
+<li><p><a href="http://effbot.org/zone/simple-top-down-parsing.htm">Simple Top-Down Parsing in Python</a>: More TDOP in Python.</p>
+</li>
+<li><p><a href="http://l-lang.org/blog/TDOP---Pratt-parser-in-pictures/">TDOP / Pratt parser in pictures</a>: A nice animated view of how the parse tree is built when using a Pratt parser.</p>
+</li>
+<li><p><a href="http://compilers.iecc.com/crenshaw/">Let’s Build a Compiler</a>: An <em>excellent</em> book on how one might construct a compiler for Pascal. It uses a (pure) recursive-descent parser, but also discusses emitting code and more.</p>
+</li>
+</ul>
+</section>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
