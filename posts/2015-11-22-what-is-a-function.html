@@ -6,7 +6,7 @@
 <meta name="generator" content="quarto-rust-2.0.55">
 <meta name="dcterms.date" content="2015-11-22">
 <link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-11-22-what-is-a-function.html">
-<title>What is a Function? – R and C++</title>
+<title>What is a Function? – Notes on Programming</title>
 <link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
 <link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
 <link rel="stylesheet" href="../styles.css">
@@ -30,7 +30,7 @@
 <header id="quarto-header" class="headroom fixed-top">
 <nav class="navbar navbar-expand-lg" aria-label="Site">
   <div class="navbar-container container-fluid">
-    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">Notes on Programming</span></a></div>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
       <span class="navbar-toggler-icon"></span>
     </button>
@@ -283,7 +283,7 @@ this:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>$first.eval
-&lt;environment: 0x7a6275b1c0&gt;
+&lt;environment: 0x7a68c1e7e8&gt;
 
 $first.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -292,7 +292,7 @@ $first.formals
 [1] &quot;a&quot; &quot;b&quot; &quot;c&quot;
 
 $second.eval
-&lt;environment: 0x7a6275d268&gt;
+&lt;environment: 0x7a68c20890&gt;
 
 $second.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -386,7 +386,7 @@ argument names to default values (if they exist).</p>
 <div class="cell-output cell-output-stdout">
 <pre><code>function (n, mean = 0, sd = 1) 
 .Call(C_rnorm, n, mean, sd)
-&lt;bytecode: 0x7a6329a5b8&gt;
+&lt;bytecode: 0x7a6961daf0&gt;
 &lt;environment: namespace:stats&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -430,7 +430,7 @@ symbol directly throws an error:</p>
 <button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>@105e95570 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
+<pre><code>@10159cff0 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
 <div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
@@ -683,7 +683,7 @@ call it <code>evalf()</code>, for ‘evaluate function’.</p>
 <button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] -0.4230242  0.2105074</code></pre>
+<pre><code>[1] 0.4393325 0.3244917</code></pre>
 </div>
 </div>
 <p><em>Voila!</em></p>

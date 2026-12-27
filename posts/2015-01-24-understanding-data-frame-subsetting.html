@@ -6,7 +6,7 @@
 <meta name="generator" content="quarto-rust-2.0.55">
 <meta name="dcterms.date" content="2015-01-24">
 <link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-01-24-understanding-data-frame-subsetting.html">
-<title>Understanding [.data.frame – R and C++</title>
+<title>Understanding [.data.frame – Notes on Programming</title>
 <link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
 <link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
 <link rel="stylesheet" href="../styles.css">
@@ -30,7 +30,7 @@
 <header id="quarto-header" class="headroom fixed-top">
 <nav class="navbar navbar-expand-lg" aria-label="Site">
   <div class="navbar-container container-fluid">
-    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">Notes on Programming</span></a></div>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
       <span class="navbar-toggler-icon"></span>
     </button>
@@ -697,9 +697,9 @@ how much does it really matter?</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: nanoseconds
- expr  min      lq     mean  median    uq   max neval
-    R 9635 10106.5 11090.09 11029.0 11316 36859   100
-  Cpp  779   943.0  1146.77  1045.5  1189 10660   100</code></pre>
+ expr   min      lq     mean median      uq   max neval
+    R 10865 11172.5 12119.19  11398 11828.5 60311   100
+  Cpp   779   943.0  1165.63   1066  1189.0  9840   100</code></pre>
 </div>
 </div>
 <p>Yuck! <code>R</code> is really, really slow when it comes to taking

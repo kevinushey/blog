@@ -6,7 +6,7 @@
 <meta name="generator" content="quarto-rust-2.0.55">
 <meta name="dcterms.date" content="2015-01-04">
 <link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-01-04-needless-inefficiencies-1.html">
-<title>Needless Inefficiencies in R – Head and Tail – R and C++</title>
+<title>Needless Inefficiencies in R – Head and Tail – Notes on Programming</title>
 <link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
 <link rel="stylesheet" href="../site_libs/quarto/quarto-theme-9f5086350af8daa4.css?v=9f5086350af8daa4">
 <link rel="stylesheet" href="../styles.css">
@@ -30,7 +30,7 @@
 <header id="quarto-header" class="headroom fixed-top">
 <nav class="navbar navbar-expand-lg" aria-label="Site">
   <div class="navbar-container container-fluid">
-    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">R and C++</span></a></div>
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">Notes on Programming</span></a></div>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
       <span class="navbar-toggler-icon"></span>
     </button>
@@ -161,7 +161,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;head&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x7a87ea9ce8&gt;
+&lt;bytecode: 0x774a065508&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -185,7 +185,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;tail&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x7a87ee7d20&gt;
+&lt;bytecode: 0x774a0a3540&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 </div>
@@ -234,9 +234,9 @@ a little bit of <code>Rcpp</code>:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq     mean   median      uq       max neval
-    R 486.793 533.4100 858.8635 554.9145 663.052 20045.843   100
-  cpp  44.362  50.6965 118.9459  56.4365  63.632   761.083   100</code></pre>
+ expr     min       lq     mean  median       uq       max neval
+    R 471.172 529.7200 686.3843 558.133 683.8595  2840.972   100
+  cpp  43.542  50.2045 321.6044  55.555  70.4790 20675.849   100</code></pre>
 </div>
 </div>
 <p>This (somewhat overly simplified) implementation has
@@ -303,10 +303,10 @@ also call</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq     mean  median      uq      max neval
-    R 459.774 502.5780 559.2732 509.589 518.035 1127.254   100
-  Cpp  41.861  47.1910  87.1004  48.585  53.218  532.590   100
-  len 264.860 355.8595 386.5726 362.522 369.533  735.212   100</code></pre>
+ expr     min       lq      mean   median      uq       max neval
+    R 460.676 493.6400 766.11288 521.7865 546.776 19906.566   100
+  Cpp  42.886  49.3230  79.92786  52.3160  57.974   769.857   100
+  len 225.131 270.3335 373.65842 346.4500 370.435  1043.573   100</code></pre>
 </div>
 </div>
 <p>Look at that – basically on par with our <code>head_cpp</code>
