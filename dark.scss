@@ -9,3 +9,31 @@ $gray-200: $border-color;
 $code-bg: #292f36;
 $code-color: #e0b5ff;
 $pre-color: $body-color;
+
+// RStudio's Tomorrow Night Bright
+$code-block-bg: #000000;
+$code-block-color: #dedede;
+
+/*-- scss:rules --*/
+pre.sourceCode {
+  // Quarto emits one class per token. Match each family and its subtypes
+  // (e.g. hl-keyword and hl-keyword-conditional).
+  [class^="hl-"] { color: inherit; }
+  [class|="hl-comment"] { color: #969896; }
+  [class|="hl-keyword"] { color: #c397d8; }
+  [class|="hl-operator"], .hl-keyword-operator { color: #70c0b1; }
+  [class|="hl-function"], [class|="hl-constructor"] { color: #7aa6da; }
+  [class|="hl-type"], .hl-namespace, .hl-module { color: #e7c547; }
+  [class|="hl-string"] { color: #b9ca4a; }
+
+  [class|="hl-variable"],
+  [class|="hl-property"],
+  .hl-tag, .hl-attribute, .hl-string-regexp {
+    color: #d54e53;
+  }
+
+  [class|="hl-constant"],
+  .hl-number, .hl-boolean, .hl-character, .hl-variable-parameter {
+    color: #e78c45;
+  }
+}
