@@ -1282,7 +1282,7 @@ RStudio Startup
     .Internal(file(description, open, blocking, encoding, method, 
         raw))
 }
-&lt;bytecode: 0x7a3ce1d150&gt;
+&lt;bytecode: 0x74bb4ed150&gt;
 &lt;environment: namespace:base&gt;</code></pre>
 </div>
 </div>
@@ -2861,7 +2861,7 @@ this:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>$first.eval
-&lt;environment: 0x7ce6d28b68&gt;
+&lt;environment: 0x773e8d4cf0&gt;
 
 $first.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -2870,7 +2870,7 @@ $first.formals
 [1] "a" "b" "c"
 
 $second.eval
-&lt;environment: 0x7ce6d2ac10&gt;
+&lt;environment: 0x773e8d6d98&gt;
 
 $second.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -2964,7 +2964,7 @@ argument names to default values (if they exist).</p>
 <div class="cell-output cell-output-stdout">
 <pre><code>function (n, mean = 0, sd = 1) 
 .Call(C_rnorm, n, mean, sd)
-&lt;bytecode: 0x7ce78c3e70&gt;
+&lt;bytecode: 0x773f4440e8&gt;
 &lt;environment: namespace:stats&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -3008,7 +3008,7 @@ symbol directly throws an error:</p>
 <button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>@105c78ff0 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
+<pre><code>@105444f90 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
 <div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
@@ -3261,7 +3261,7 @@ call it <code>evalf()</code>, for ‘evaluate function’.</p>
 <button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] -0.3550624  0.8273731</code></pre>
+<pre><code>[1]  0.4264618 -0.5952754</code></pre>
 </div>
 </div>
 <p><em>Voila!</em></p>
@@ -5518,9 +5518,9 @@ how much does it really matter?</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: nanoseconds
- expr   min      lq     mean median      uq   max neval
-    R 10742 11111.0 11676.80  11275 11582.5 35342   100
-  Cpp   861   963.5  1162.76   1107  1189.0  7913   100</code></pre>
+ expr   min    lq     mean median    uq   max neval
+    R 10742 11275 12567.32  11521 11931 88970   100
+  Cpp   861   984  1234.92   1148  1230 10496   100</code></pre>
 </div>
 </div>
 <p>Yuck! <code>R</code> is really, really slow when it comes to taking
@@ -5683,7 +5683,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf("no method found for %s(., n=%s) and class %s", 
         "head", deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x76229e50a8&gt;
+&lt;bytecode: 0x76b874d0a8&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -5707,7 +5707,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf("no method found for %s(., n=%s) and class %s", 
         "tail", deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x7622a230e0&gt;
+&lt;bytecode: 0x76bbee30e0&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 </div>
@@ -5756,9 +5756,9 @@ a little bit of <code>Rcpp</code>:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq     mean   median       uq       max neval
-    R 484.251 523.5085 626.0261 528.0390 573.1595  2517.359   100
-  cpp  44.895  50.8810 316.1588  54.7965  57.7280 20183.562   100</code></pre>
+ expr     min       lq     mean  median       uq      max neval
+    R 496.141 540.8310 736.4203 561.987 721.6410 2561.270   100
+  cpp  49.569  53.9765 155.6942  59.409  72.8775 1017.087   100</code></pre>
 </div>
 </div>
 <p>This (somewhat overly simplified) implementation has
@@ -5825,10 +5825,10 @@ also call</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq      mean   median       uq      max neval
-    R 477.896 530.9500 627.46974 549.0515 584.8445 1348.408   100
-  Cpp  46.576  49.9175  94.99946  54.4275  59.6550  833.858   100
-  len 239.030 261.2520 375.14672 323.9615 380.0700 1142.096   100</code></pre>
+ expr     min       lq      mean   median       uq       max neval
+    R 506.391 530.9910 1004.5103 543.8035 556.8415 21809.950   100
+  Cpp  46.822  50.7375  112.7533  54.1610  58.6710   876.990   100
+  len 245.836 259.7145  323.5396 269.0830 278.2875   965.509   100</code></pre>
 </div>
 </div>
 <p>Look at that – basically on par with our <code>head_cpp</code>
