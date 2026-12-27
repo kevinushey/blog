@@ -6,7 +6,8 @@ categories: [r, compression]
 
 Over the past couple of weeks, I've been working on an R package called
 [**rws**](https://github.com/kevinushey/rws). It's built to serialize R
-workspaces as quickly and compactly as possible.
+workspaces as quickly and compactly as possible. As I write this, **rws**
+is still under development and isn't yet on CRAN.
 
 This blog post will explore some of the compression codecs that make this
 possible, by way of a slightly silly challenge: taking a fairly ordinary R
