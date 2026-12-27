@@ -1,6 +1,9 @@
 # Written for Quarto 2; Quarto 1 refuses to render it.
 quarto-required: "^2"
 
+execute:
+  cache: true
+
 project:
   type: website
   # Feed readers subscribed to the old Jekyll feeds keep working.
