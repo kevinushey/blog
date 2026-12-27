@@ -4,16 +4,14 @@ date: 2026-12-26
 categories: [r, compression]
 ---
 
-Over the past couple of weeks I've been working on an R package called
-[**rws**](https://github.com/kevinushey/rws). One of the primary goals of
-**rws** is to make saving and restoring R workspaces as fast as possible.
+Over the past couple of weeks, I've been working on an R package called
+[**rws**](https://github.com/kevinushey/rws). It's built to serialize R
+workspaces as quickly and compactly as possible.
 
-This blog post, then, is about how we managed to get the time required to
-save a particular R workspace up from about a fifth of a second to almost
-5 minutes.
+This blog post will explore some of the compression codecs that make this
+possible, by way of a slightly silly challenge: taking a fairly ordinary R
+workspace, and seeing if we can stuff it into a single megabyte.
 
-I can't take all the credit for the slowdown, of course. I've had
-quite a bit of help from Claude and ChatGPT.
 
 ## The Workspace
 
@@ -64,13 +62,13 @@ adjusted_fit <- lm(
 )
 ```
 
-How late are we going to be?
+How late are we going to be? Let's make a guess.
 
 ```{r}
 predict(simple_fit, newdata = data.frame(dep_delay = 60))
 ```
 
-Well, that was certainly worth getting the laptop out for.
+I'm not entirely certain we needed a linear model to come to this conclusion.
 
 Throw in a couple of **ggplot2** plots, our predictions for December,
 and a data frame summarizing how well we did, and we have the
@@ -96,12 +94,13 @@ agree that a megabyte is 1,000,000 bytes.
 We have just under 3 bytes per flight. An R integer takes 4 bytes.
 There are 19 columns. And we haven't gotten to the models yet.
 
+
 ## What is rws?
 
 **rws** is an R package for serializing R objects. You can use
 `rws_write()` and `rws_read()` in much the same way you'd use `saveRDS()`
-and `readRDS()`, or `rws_save()` and `rws_load()` to save and restore an
-entire R workspace.
+and `readRDS()`, or `rws_save()` and `rws_load()` as you might use `save()`
+and `load()`.
 
 Why bother writing yet another R package for serializing R objects?
 Well, consider the following.
@@ -151,22 +150,22 @@ p <- ggplot(train, aes(dep_delay, arr_delay)) + geom_point()
 rlang::is_reference(p$data, train)
 ```
 
-If I save my workspace, I'm saving `train`,
-and I'm saving `p`, which in turn contains `train`. And, in our example,
-we've done this twice. Both plots refer to the _same_ R object. **rws**
-writes it once, and arranges for the restored plots to refer to that
-same data frame when it's read back in.
+If I save my workspace, I'm saving `train`, and I'm saving `p`, which in turn
+contains `train`. And, in our example, we've done this twice. Both plots refer
+to the _same_ R object. **rws** writes it once, and arranges for the restored
+plots to refer to that same data frame when it's read back in.
 
-Things get a little more interesting when we consider `completed` and
-`train`. Those are two entirely separate R objects, and yet, having
-already saved `completed`, I suspect you could tell me how to reconstruct
-`train` in substantially fewer than 30 million bytes.
+Things get a little more interesting when we consider `completed` and `train`.
+Those are two entirely separate R objects, and yet, having already saved
+`completed`, I suspect you could tell me how to reconstruct `train` in
+substantially fewer than 30 million bytes.
 
-This is the bit I find interesting about writing a compressor for R.
-By the time e.g. **gzip** sees the data, what it has to work with is a
-stream of bytes. At the time **rws** sees the data, it still has an R
-workspace. We can go poking around in the other objects in that workspace
-to see if we already have the information we need.
+This is where **rws** gets to shine. By the time a typical compression tool like
+**gzip** sees the data, what it has to work with is a stream of bytes. At the
+time **rws** sees the data, it still has the whole R workspace. We can go poking
+around in the other objects in that workspace to see if we already have the
+information we need.
+
 
 ## What's a Compression Codec?
 
@@ -192,19 +191,31 @@ head(completed$dep_delay - completed$arr_delay, 3)
 with(completed, identical(gain, dep_delay - arr_delay))
 ```
 
-If you and I agree ahead of time that "subtract column j from column i"
-is one of the things we're allowed to do, all I need to give you is the
-operation and the two column indices. If I'd gone in afterwards and
-changed the first value to `42`, I could also tell you "oh, and the
-first one's 42".
+If you and I agree ahead of time that "subtract column j from column i" is one
+of the things we're allowed to do, all I need to give you is the operation and
+the two column indices. Now, instead of storing a whole column of data, we're
+storing the instructions that let us re-generate that column.
 
-There's one slight complication here. _You've_ seen the call to
-`mutate()`. **rws** hasn't. It has to figure out that this relationship
-exists, check that it holds, and see whether describing it, together
-with any corrections, is actually cheaper than just writing out `gain`.
+It's worth noting that the rule doesn't need to be right 100% of the time. If
+I'd gone in afterwards and changed the first value to `42`, I could just tell you
+"oh, and the first one's 42". As long as the rule is right often enough, the rule
+and its exceptions together will still be a good deal smaller than the column
+itself. On its own, `gain` takes up 252,266 bytes. If we've already saved
+`dep_delay` and `arr_delay`, it takes 401. Throw in that `42`, and it takes 419.
 
-So, what sorts of things are we willing to try? That depends on how
-long you're willing to wait.
+There's one slight complication here. _You've_ seen the call to `mutate()`.
+**rws** hasn't. It has to figure out that this relationship exists, check that
+it holds, and see whether describing it, together with any corrections, is
+actually cheaper than just writing out `gain`.
+
+So, what sorts of things are we willing to try? That depends on how long you're
+willing to wait.
+
+**rws** has [quite a few codecs](https://kevinushey.github.io/rws/articles/codecs.html)
+up its sleeve, including some for things like hexadecimal keys and timestamps
+stored as strings. We'll stick to the ones which matter most for our flights
+workspace.
+
 
 ## Fast
 
@@ -258,6 +269,7 @@ length(rws_serialize(adjusted_fit$qr$qr, compress = "fast"))
 ```
 
 Oh.
+
 
 ## Balanced
 
@@ -354,6 +366,23 @@ and reloaded it. **rws** checks the result of the replay against the
 original, down to the last bit, and can store corrections or give up
 and save the data some other way.
 
+That check happens when the workspace is saved. **rws** runs the same
+computation it'll later use to load the data, using its own arithmetic
+rather than whichever BLAS you have installed, and compares the result
+with the original, element by element. If an element doesn't match, we
+write down which row it was in, and the 8 bytes that should have been
+there. If more than one in eight of the elements in a column are wrong,
+we give up and save that column directly. We also save a hash of the
+original, so that if the replay somehow produces a different answer when
+you load the workspace, you'll get an error, rather than a slightly
+different model.
+
+For this workspace, we never had to write down a correction. On my machine,
+the QR matrices, effects and residuals for both models were all replayed
+exactly. You might not be quite so lucky with a different BLAS. For example,
+OpenBLAS on x86-64 can round the last few rows differently from the rest,
+and those rows would need to be saved as corrections.
+
 How much does all this buy us? I tried turning off a few of the codecs,
 one at a time, and re-saving the workspace.
 
@@ -368,6 +397,7 @@ one at a time, and re-saving the workspace.
 Incidentally, with all of these codecs enabled, the workspace took
 about 0.22 seconds to save. I think that's a fairly good trade-off
 for the extra 80 milliseconds we spent relative to `"fast"`.
+
 
 ## Compact
 
@@ -446,6 +476,7 @@ That file also includes the results of our two calls to `predict()` --
 [reproduce both vectors exactly](https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/tools/prediction-replay.md)
 using the coefficients and the December data. Disabling just that
 optimization cost us another 155,937 bytes.
+
 
 ## Experimental
 
@@ -576,6 +607,7 @@ that, given that we already know which observations in
 [compress the row indices themselves](https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/src/rws-rows.c#L12-L25)
 using exactly that information.
 
+
 ## So, Did We Make It?
 
 Let's start a clean R session in the **rws** source directory, with
@@ -635,12 +667,23 @@ that a future version of **rws** will be able to read one of these files.
 And, if your workspace consists primarily of a single large matrix of
 random numbers, I'm afraid you're going to be sorely disappointed.
 
+
 ## A Bit About AI
 
-One of the things I think AI is exceptionally good at is mashing
-together bits and pieces of human achievement.
+This is where I confess my sins: this project was largely vibe-coded with
+Claude and ChatGPT. My role in the project has mostly been asking my AI agents
+"what if you tried this?", and "can you make it better?". I gave AI the goals
+and structure of the project, and it went to town. My workflow has primarily
+been a combination of Claude-prepared pull requests, with adversarial reviews
+using [roborev](https://www.roborev.io/) and ChatGPT.
 
-[**rws**](https://courses.washington.edu/ee567/handouts/shannon1948.pdf "Shannon (1948), A Mathematical Theory of Communication"){aria-label="rws, Shannon (1948)"}
+My opinion is that AI is uniquely well suited for authoring a compression tool:
+
+- The objective is clear: an object should be identical following a round-trip of serialization and deserialization.
+- AI is _exceptionally_ good at linking together disparate pieces of knowledge in novel ways.
+- The API is "obvious": methods for saving and loading, and some knobs for controlling compression levels.
+
+In other words, [**rws**](https://courses.washington.edu/ee567/handouts/shannon1948.pdf "Shannon (1948), A Mathematical Theory of Communication"){aria-label="rws, Shannon (1948)"}
 [is](https://cs.nyu.edu/home/people/in_memoriam/roweis/csc310-2006/extras/huffman_1952_minimum-redundancy-codes.pdf "Huffman (1952), A Method for the Construction of Minimum-Redundancy Codes"){aria-label="is, Huffman (1952)"},
 [more](https://web.stanford.edu/class/cme324/classics/householder.pdf "Householder (1958), Unitary Triangularization of a Nonsymmetric Matrix"){aria-label="more, Householder (1958)"}
 [or](https://sachingarg.com/compression/entropy_coding/range_coder.pdf "Martin (1979), Range Encoding: An Algorithm for Removing Redundancy from a Digitised Message"){aria-label="or, Martin (1979)"}
@@ -671,52 +714,9 @@ together bits and pieces of human achievement.
 [rolled](https://arxiv.org/abs/2410.14066 "Stoian et al. (2024), Lightweight Correlation-Aware Table Compression"){aria-label="rolled, Stoian et al. (2024)"}
 [up](https://arxiv.org/abs/2502.06112 "Loncaric, Jeppesen and Zinberg (2025), Pcodec: Better Compression for Numerical Sequences"){aria-label="up, Loncaric, Jeppesen and Zinberg (2025)"}.
 
-(Those are all separate links, by the way. I ran out of words before
-I ran out of papers.)
+However, given that this is an AI-driven project, I think it's exceptionally important to give credit where credit is due. I did not do anything particularly special here. **rws** is very much standing on the shoulders of giants.
 
-Now, I'm using the term 'compression research' rather loosely here.
-Have a look at this comment in the
-[original LINPACK source](https://netlib.org/linpack/dqrdc.f).
-
-```fortran
-c     linpack. this version dated 08/14/78 .
-c     g.w. stewart, university of maryland, argonne national lab.
-```
-
-I wonder how likely G. W. Stewart would have thought it, in 1978,
-that someone would be poring over his implementation of a Householder
-transformation, trying to figure out how to compress a data set of
-flights departing New York City in 2013?
-
-I think there's a fairly substantial gulf between being able to tell
-me what a QR decomposition is, and being able to read through R's
-modifications to that Fortran code, work out which intermediate
-results we'd have to squirrel away to reproduce the answer _exactly_,
-and write the C code to do that. This is the bit that's impressed me
-most about working with AI on **rws**.
-
-Of course, there's a lot to be said for just being able to try out
-a bunch of silly ideas as well. E.g. would we save any space if we
-stripped the compiled code out of all of those functions in our
-**ggplot2** objects?
-
-We tried it. We [saved about 27KB](https://github.com/kevinushey/rws/pull/709). We tried it again, after teaching
-the compressor about **ggplot2** using the example plots above, and
-the file got [7,649 bytes _larger_](https://github.com/kevinushey/rws/commit/95fe9db545bd451ce489024356f5dc363cc199df)!
-The compiled methods happened to be a particularly good match for
-the ones we'd already seen.
-
-For all the trouble one can have evaluating the quality of an
-AI-generated response, in this case I get an awful lot of mileage out
-of two R functions -- `file.size()` and `identical()`.
-
-If you're interested in this sort of thing, we've tried to collect
-[references to the original work](https://kevinushey.github.io/rws/articles/encodings.html#published-work-on-these-encodings)
-alongside the descriptions of the various codecs used by **rws**.
-There's an awful lot of very clever work in there.
-
-One last question. How long does it take to just re-run the analysis
-in a fresh R session?
+One last question. How long does it take to just re-run the analysis in a fresh R session?
 
 ```{r}
 #| eval: false
