@@ -1,5 +1,5 @@
 ---
-title: "R and C++"
+title: "Notes on Programming"
 listing:
   contents: posts
   type: default

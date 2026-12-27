@@ -9,7 +9,7 @@ project:
     - cp _site/index.xml _site/rss.xml
 
 website:
-  title: "R and C++"
+  title: "Notes on Programming"
   site-url: https://kevinushey.github.io/blog
   favicon: favicon.ico
   navbar:
