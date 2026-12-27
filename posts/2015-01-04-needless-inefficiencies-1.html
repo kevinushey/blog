@@ -9,9 +9,9 @@
 <link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-01-04-needless-inefficiencies-1.html">
 <title>Needless Inefficiencies in R – Head and Tail – Notes on Programming</title>
 <link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
-<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-a5b5a72cd8cfefb1.css?v=a5b5a72cd8cfefb1" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
 <link rel="stylesheet" href="../site_libs/quarto/quarto-theme-dark-cc71a54fbfcf24e5.css?v=cc71a54fbfcf24e5" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-a5b5a72cd8cfefb1.css?v=a5b5a72cd8cfefb1" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <link rel="stylesheet" href="../styles.css">
 <meta name="quarto:offset" content="../">
 <script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
@@ -432,7 +432,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;head&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x75e5e45738&gt;
+&lt;bytecode: 0x7c561334d0&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -456,7 +456,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;tail&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x75e5e85770&gt;
+&lt;bytecode: 0x7c56171508&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 </div>
@@ -505,9 +505,9 @@ a little bit of <code>Rcpp</code>:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq     mean   median      uq       max neval
-    R 501.840 528.2030 859.0238 536.6285 553.418 23362.784   100
-  cpp  44.977  51.5985 134.2053  56.2110  69.085   755.753   100</code></pre>
+ expr     min       lq      mean   median       uq       max neval
+    R 533.123 550.7735 1009.8796 565.9230 813.2760 25588.469   100
+  cpp  51.291  57.4000  146.4483  63.2425  78.1255  1268.294   100</code></pre>
 </div>
 </div>
 <p>This (somewhat overly simplified) implementation has
@@ -574,10 +574,10 @@ also call</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq      mean   median      uq       max neval
-    R 479.905 531.1960 817.81101 542.9015 562.684 21842.545   100
-  Cpp  44.895  50.2660  98.96867  52.0085  56.662   699.009   100
-  len 227.263 273.3675 352.25232 290.0955 380.644   969.404   100</code></pre>
+ expr     min       lq     mean   median       uq       max neval
+    R 497.043 542.5530 644.4765 555.9190 573.5490  1744.386   100
+  Cpp  47.027  52.3365 107.0395  55.2475  59.5320   844.067   100
+  len 235.012 272.8755 544.3820 283.6380 298.7875 22625.276   100</code></pre>
 </div>
 </div>
 <p>Look at that – basically on par with our <code>head_cpp</code>

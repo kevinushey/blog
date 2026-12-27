@@ -8,6 +8,20 @@ pre code {
   overflow-x: auto;
 }
 
+/* A rule marks output, where a second box would compete with the code's own.
+   Not limited to .cell-output, as some output is pasted into plain fences.
+   The padding lines its text up with the code, which Quarto indents by a 1px
+   border and 0.4em. */
+pre:not(.sourceCode) {
+  border-left: 3px solid var(--bs-border-color);
+  padding-left: calc(0.4em + 1px - 3px);
+}
+
+/* R prints the empty symbol as nothing, which would leave a stub of a rule. */
+pre:has(> code:empty) {
+  display: none;
+}
+
 /* Quarto's default listing reserves a third of each row for the metadata
    column, which here holds only a date. Below 768px the row stacks, where a
    flex-basis would set the date's height instead. */

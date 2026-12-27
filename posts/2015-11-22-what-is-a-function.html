@@ -9,9 +9,9 @@
 <link rel="canonical" href="https://kevinushey.github.io/blog/posts/2015-11-22-what-is-a-function.html">
 <title>What is a Function? – Notes on Programming</title>
 <link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
-<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-a5b5a72cd8cfefb1.css?v=a5b5a72cd8cfefb1" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
 <link rel="stylesheet" href="../site_libs/quarto/quarto-theme-dark-cc71a54fbfcf24e5.css?v=cc71a54fbfcf24e5" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-a5b5a72cd8cfefb1.css?v=a5b5a72cd8cfefb1" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <link rel="stylesheet" href="../styles.css">
 <meta name="quarto:offset" content="../">
 <script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
@@ -554,7 +554,7 @@ this:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>$first.eval
-&lt;environment: 0x7a64af67b0&gt;
+&lt;environment: 0x771269b930&gt;
 
 $first.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -563,7 +563,7 @@ $first.formals
 [1] &quot;a&quot; &quot;b&quot; &quot;c&quot;
 
 $second.eval
-&lt;environment: 0x7a64af8858&gt;
+&lt;environment: 0x771269d9a0&gt;
 
 $second.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -657,7 +657,7 @@ argument names to default values (if they exist).</p>
 <div class="cell-output cell-output-stdout">
 <pre><code>function (n, mean = 0, sd = 1) 
 .Call(C_rnorm, n, mean, sd)
-&lt;bytecode: 0x7a6565dab8&gt;
+&lt;bytecode: 0x771198ad28&gt;
 &lt;environment: namespace:stats&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -701,7 +701,7 @@ symbol directly throws an error:</p>
 <button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>@103afd430 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
+<pre><code>@103b49460 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
 <div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
@@ -954,7 +954,7 @@ call it <code>evalf()</code>, for ‘evaluate function’.</p>
 <button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] -0.6157592 -2.0795185</code></pre>
+<pre><code>[1] 0.1998904 1.1539360</code></pre>
 </div>
 </div>
 <p><em>Voila!</em></p>
