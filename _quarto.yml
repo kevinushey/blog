@@ -1,0 +1,28 @@
+# Written for Quarto 2; Quarto 1 refuses to render it.
+quarto-required: "^2"
+
+project:
+  type: website
+  # Feed readers subscribed to the old Jekyll feeds keep working.
+  post-render:
+    - cp _site/index.xml _site/atom.xml
+    - cp _site/index.xml _site/rss.xml
+
+website:
+  title: "R and C++"
+  site-url: https://kevinushey.github.io/blog
+  favicon: favicon.ico
+  navbar:
+    right:
+      - text: Archive
+        href: archive/index.qmd
+      - text: About Me
+        href: https://kevinushey.github.io
+      - icon: rss
+        href: index.xml
+  page-footer: "&copy; Kevin Ushey. All rights reserved."
+
+format:
+  html:
+    theme: cosmo
+    css: styles.css

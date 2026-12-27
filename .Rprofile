@@ -9,28 +9,17 @@ create_post <- new_post <- post <- function(title, tags = "r") {
 
   file <- file.path(
     "posts",
-    paste(date, "-", name, ".Rmd", sep = "")
+    paste(date, "-", name, ".qmd", sep = "")
   )
 
-  yaml <- as.list(c(
-    layout = "post",
-    title = title,
-    tags = paste(tags, collapse = ", "),
-    comments = "true",
-    NULL
-  ))
-
-  padding <- max(nchar(names(yaml)))
-
-  yamlText <- paste(collapse = "\n", c(
+  yaml <- c(
     "---",
-    lapply(seq_along(yaml), function(i) {
-      whitespace <- paste(collapse = "", rep(" ", padding - nchar(names(yaml)[i]) + 1))
-      paste(names(yaml)[i], whitespace, ": ", yaml[[i]], sep = "")
-    }),
+    sprintf("title: \"%s\"", title),
+    sprintf("date: %s", date),
+    sprintf("categories: [%s]", paste(tags, collapse = ", ")),
     "---"
-  ))
+  )
 
-  cat(yamlText, file = file)
+  writeLines(yaml, file)
   file.edit(file)
 }

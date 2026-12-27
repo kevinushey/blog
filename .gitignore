@@ -1,7 +1,6 @@
-# Ignore docs files
-_gh_pages
-_site
-.ruby-version
+# Quarto output and caches
+/_site/
+/.quarto/
 
 # Numerous always-ignore extensions
 *.diff
@@ -45,5 +44,3 @@ bower_components
 
 # Other ignores
 posts/*.html
-cache/
-hash/

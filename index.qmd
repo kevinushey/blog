@@ -1,0 +1,10 @@
+---
+title: "R and C++"
+listing:
+  contents: posts
+  type: default
+  sort: "date desc"
+  fields: [date, title, categories, description]
+  categories: true
+  feed: true
+---

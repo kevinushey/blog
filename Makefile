@@ -1,11 +1,15 @@
-.PHONY: posts
-posts:
-	# Call R to make the site
-	R --vanilla --slave -f 'make.R'
+.PHONY: render
+render:
+	q2 render
 
-run: posts
-	bundler exec jekyll serve --baseurl ''
+.PHONY: preview
+preview:
+	q2 preview
+
+.PHONY: publish
+publish:
+	q2 publish gh-pages
 
 .PHONY: clean
 clean:
-	rm -rf _posts/*md cache/*
+	rm -rf _site .quarto
