@@ -10,7 +10,7 @@
 <title>What is a Function? – Notes on Programming</title>
 <link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
 <link rel="stylesheet" href="../site_libs/quarto/quarto-theme-a5b5a72cd8cfefb1.css?v=a5b5a72cd8cfefb1" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-dark-06de9a1dda39b694.css?v=06de9a1dda39b694" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-dark-cc71a54fbfcf24e5.css?v=cc71a54fbfcf24e5" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
 <link rel="stylesheet" href="../site_libs/quarto/quarto-theme-a5b5a72cd8cfefb1.css?v=a5b5a72cd8cfefb1" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <link rel="stylesheet" href="../styles.css">
 <meta name="quarto:offset" content="../">
@@ -554,7 +554,7 @@ this:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>$first.eval
-&lt;environment: 0x79dc9b67b0&gt;
+&lt;environment: 0x7a64af67b0&gt;
 
 $first.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -563,7 +563,7 @@ $first.formals
 [1] &quot;a&quot; &quot;b&quot; &quot;c&quot;
 
 $second.eval
-&lt;environment: 0x79dc9b8858&gt;
+&lt;environment: 0x7a64af8858&gt;
 
 $second.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -657,7 +657,7 @@ argument names to default values (if they exist).</p>
 <div class="cell-output cell-output-stdout">
 <pre><code>function (n, mean = 0, sd = 1) 
 .Call(C_rnorm, n, mean, sd)
-&lt;bytecode: 0x79dd495ab8&gt;
+&lt;bytecode: 0x7a6565dab8&gt;
 &lt;environment: namespace:stats&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -701,7 +701,7 @@ symbol directly throws an error:</p>
 <button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>@101139460 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
+<pre><code>@103afd430 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
 <div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
@@ -954,7 +954,7 @@ call it <code>evalf()</code>, for ‘evaluate function’.</p>
 <button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1] -0.7924553 -1.0533517</code></pre>
+<pre><code>[1] -0.6157592 -2.0795185</code></pre>
 </div>
 </div>
 <p><em>Voila!</em></p>
