@@ -432,7 +432,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;head&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x783e9204d8&gt;
+&lt;bytecode: 0x7c4cd71738&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -456,7 +456,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;tail&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x7840740510&gt;
+&lt;bytecode: 0x7c4cdb1770&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 </div>
@@ -505,9 +505,9 @@ a little bit of <code>Rcpp</code>:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min      lq     mean  median       uq      max neval
-    R 494.542 531.032 878.4074 546.202 651.5720 20897.00   100
-  cpp  47.150  51.824 142.9555  56.457  62.3405  1208.68   100</code></pre>
+ expr     min      lq     mean   median       uq       max neval
+    R 468.015 516.067 852.7565 547.9035 606.7795 22038.853   100
+  cpp  44.034  50.225 135.8428  56.0470  65.9075   910.159   100</code></pre>
 </div>
 </div>
 <p>This (somewhat overly simplified) implementation has
@@ -574,10 +574,10 @@ also call</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq     mean   median       uq      max neval
-    R 525.415 539.7650 650.7881 546.7145 597.2675 1372.598   100
-  Cpp  49.569  53.2795 125.7253  56.2725  60.5570 1201.013   100
-  len 244.032 259.5095 360.6266 277.8775 384.6620 1002.245   100</code></pre>
+ expr     min       lq     mean   median       uq       max neval
+    R 470.967 528.6335 833.8154 540.1545 594.8485 21989.776   100
+  Cpp  42.189  51.5370 110.6217  55.4320  59.3475   910.733   100
+  len 243.130 266.7870 325.7183 273.2240 287.9225  1088.099   100</code></pre>
 </div>
 </div>
 <p>Look at that – basically on par with our <code>head_cpp</code>

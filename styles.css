@@ -7,3 +7,17 @@ pre code {
   overflow-wrap: normal;
   overflow-x: auto;
 }
+
+/* Quarto's default listing reserves a third of each row for the metadata
+   column, which here holds only a date. Below 768px the row stacks, where a
+   flex-basis would set the date's height instead. */
+@media (min-width: 768px) {
+  div.quarto-post .metadata {
+    flex: 0 0 6.5em;
+  }
+}
+
+div.quarto-post .listing-date {
+  color: var(--quarto-text-muted);
+  white-space: nowrap;
+}

@@ -10,7 +10,879 @@
 <atom:link href="https://kevinushey.github.io/blog/index.xml" rel="self" type="application/rss+xml"/>
 <description></description>
 <generator>quarto-2</generator>
-<lastBuildDate>Sat, 09 Mar 2019 00:00:00 +0000</lastBuildDate>
+<lastBuildDate>Sat, 26 Dec 2026 00:00:00 +0000</lastBuildDate>
+<item>
+<title>Stuffing a 231 MB workspace into one megabyte</title>
+<link>https://kevinushey.github.io/blog/posts/2026-12-26-stuffing-a-231-mb-workspace-into-one-megabyte.html</link>
+<description><![CDATA[
+
+
+
+
+<p>Over the past couple of weeks, I’ve been working on an R package called
+<a href="https://github.com/kevinushey/rws"><strong>rws</strong></a>. It’s built to serialize R
+workspaces as quickly and compactly as possible.</p>
+<p>This blog post will explore some of the compression codecs that make this
+possible, by way of a slightly silly challenge: taking a fairly ordinary R
+workspace, and seeing if we can stuff it into a single megabyte.</p>
+<section class="section level2" id="the-workspace">
+<h2 class="anchored" data-anchor-id="the-workspace">The Workspace</h2>
+<p>Let’s suppose that you’re sitting on the tarmac at JFK, waiting for your
+plane to take off. Your flight was supposed to have left an hour ago. How
+late are you going to be getting in?</p>
+<p>As luck would have it, you’re an R user, you have your laptop with you,
+and you’ve installed the <a href="https://nycflights13.tidyverse.org/reference/flights.html"><strong>nycflights13</strong></a>
+package.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">library</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">dplyr</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">library</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">tidyr</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-variable">flights</span> <span class="hl-operator">&lt;-</span> <span class="hl-namespace">nycflights13</span><span class="hl-operator">::</span><span class="hl-variable">flights</span>
+<span class="hl-function">dim</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">flights</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 336776     19</code></pre>
+</div>
+</div>
+<p>Let’s get rid of the flights for which we’re missing either the departure
+or arrival delay, and see how much time we were able to make up en route.
+We’ll set aside the flights in December so we can later see how well our
+predictions fared.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">completed</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">flights</span> <span class="hl-operator">|&gt;</span>
+  <span class="hl-function">drop_na</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">dep_delay</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">arr_delay</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">|&gt;</span>
+  <span class="hl-function">mutate</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">gain</span> <span class="hl-operator">=</span> <span class="hl-variable">dep_delay</span> <span class="hl-operator">-</span> <span class="hl-variable">arr_delay</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-variable">train</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">filter</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">completed</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">month</span> <span class="hl-operator">&lt;</span> <span class="hl-number">12</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">test</span>  <span class="hl-operator">&lt;-</span> <span class="hl-function">filter</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">completed</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">month</span> <span class="hl-operator">==</span> <span class="hl-number">12</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+</div>
+<p>And, since we’ve got some time to kill, let’s fit a couple of linear models.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">simple_fit</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">lm</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">arr_delay</span> <span class="hl-operator">~</span> <span class="hl-variable">dep_delay</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">data</span> <span class="hl-operator">=</span> <span class="hl-variable">train</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">adjusted_fit</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">lm</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-variable">arr_delay</span> <span class="hl-operator">~</span> <span class="hl-variable">dep_delay</span> <span class="hl-operator">+</span> <span class="hl-variable">distance</span> <span class="hl-operator">+</span> <span class="hl-variable">hour</span> <span class="hl-operator">+</span> <span class="hl-variable">carrier</span> <span class="hl-operator">+</span> <span class="hl-variable">origin</span><span class="hl-punctuation-delimiter">,</span>
+  <span class="hl-variable-parameter">data</span> <span class="hl-operator">=</span> <span class="hl-variable">train</span>
+<span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+</div>
+<p>How late are we going to be? Let’s make a guess.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">predict</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">simple_fit</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">newdata</span> <span class="hl-operator">=</span> <span class="hl-function">data.frame</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">dep_delay</span> <span class="hl-operator">=</span> <span class="hl-number">60</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>       1 
+54.85157 </code></pre>
+</div>
+</div>
+<p>I’m not entirely certain we needed a linear model to come to this conclusion.</p>
+<p>Throw in a couple of <strong>ggplot2</strong> plots, our predictions for December,
+and a data frame summarizing how well we did, and we have the
+<a href="https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/tools/workspaces.R#L38-L87">workspace</a>
+I’ve been using to benchmark <strong>rws</strong>. (If you’re curious as to how
+much the second model helped, the full analysis is available
+<a href="https://kevinushey.github.io/rws/articles/benchmark.html">here</a>.)</p>
+<p>How much space does all of this take up? On my machine,
+<code>lobstr::obj_size()</code> puts the ten objects together at 230.73 MB,
+counting shared data just once. Calling <code>save.image()</code> produces a
+100,120,368-byte <code>.RData</code> file.</p>
+<p>For reasons which I don’t think I could adequately justify to anyone,
+including myself, I wanted to see if we could get this down to less than
+1MB. And, just to make things a little more difficult for ourselves, let’s
+agree that a megabyte is 1,000,000 bytes.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-number">1000000</span> <span class="hl-operator">/</span> <span class="hl-function">nrow</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">flights</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 2.969333</code></pre>
+</div>
+</div>
+<p>We have just under 3 bytes per flight. An R integer takes 4 bytes.
+There are 19 columns. And we haven’t gotten to the models yet.</p>
+</section>
+<section class="section level2" id="what-is-rws">
+<h2 class="anchored" data-anchor-id="what-is-rws">What is rws?</h2>
+<p><strong>rws</strong> is an R package for serializing R objects. You can use
+<code>rws_write()</code> and <code>rws_read()</code> in much the same way you’d use <code>saveRDS()</code>
+and <code>readRDS()</code>, or <code>rws_save()</code> and <code>rws_load()</code> as you might use <code>save()</code>
+and <code>load()</code>.</p>
+<p>Why bother writing yet another R package for serializing R objects?
+Well, consider the following.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">serialize</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">train</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-constant-builtin">NULL</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 42645555</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">serialize</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">train</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">train</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-constant-builtin">NULL</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 85291039</code></pre>
+</div>
+</div>
+<p>Fair enough – we’ve asked R to serialize <code>train</code> twice, and it’s done
+precisely that. Let’s try the same thing with <strong>rws</strong>, with compression
+turned <em>off</em>.</p>
+<!-- The rws examples show the results from e360cf45. Keep those
+     measurements with the article as the file format evolves. -->
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">library</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">rws</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">size</span> <span class="hl-operator">&lt;-</span> <span class="hl-keyword-function">function</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable-parameter">x</span><span class="hl-punctuation-bracket">)</span> <span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">rws_serialize</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">compress</span> <span class="hl-operator">=</span> <span class="hl-boolean">FALSE</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+
+<span class="hl-function">size</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">train</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] 30947619</code></pre>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">size</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">list</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">train</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">train</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] 30947623</code></pre>
+<p>The second copy of <code>train</code> cost us all of 4 bytes!</p>
+<p>Now, I doubt very much that you spend a lot of time saving lists of
+identical data frames. But how often have you done something like this?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">library</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">ggplot2</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">p</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">ggplot</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">train</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">aes</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">dep_delay</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">arr_delay</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span> <span class="hl-operator">+</span> <span class="hl-function">geom_point</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-namespace">rlang</span><span class="hl-operator">::</span><span class="hl-function">is_reference</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">p</span><span class="hl-operator">$</span><span class="hl-variable">data</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">train</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+</div>
+<p>If I save my workspace, I’m saving <code>train</code>, and I’m saving <code>p</code>, which in turn
+contains <code>train</code>. And, in our example, we’ve done this twice. Both plots refer
+to the <em>same</em> R object. <strong>rws</strong> writes it once, and arranges for the restored
+plots to refer to that same data frame when it’s read back in.</p>
+<p>Things get a little more interesting when we consider <code>completed</code> and <code>train</code>.
+Those are two entirely separate R objects, and yet, having already saved
+<code>completed</code>, I suspect you could tell me how to reconstruct <code>train</code> in
+substantially fewer than 30 million bytes.</p>
+<p>This is where <strong>rws</strong> gets to shine. By the time a typical compression tool like
+<strong>gzip</strong> sees the data, what it has to work with is a stream of bytes. At the
+time <strong>rws</strong> sees the data, it still has the whole R workspace. We can go poking
+around in the other objects in that workspace to see if we already have the
+information we need.</p>
+</section>
+<section class="section level2" id="whats-a-compression-codec">
+<h2 class="anchored" data-anchor-id="whats-a-compression-codec">What’s a Compression Codec?</h2>
+<p>A codec is just a pair of functions – one which takes some data and
+writes it out in some (hopefully more compact) form, and another which
+reads it back in and gives you your original data.</p>
+<p>Here’s a little ‘completion’ codec you can implement in your head. I’ve
+deleted the last column of the following data frame. Would
+you mind filling it in for me?</p>
+<pre><code>  dep_delay arr_delay gain
+1         2        11    ?
+2         4        20    ?
+3         2        33    ?</code></pre>
+<p>Presumably, you’d give me back <code>-9</code>, <code>-16</code> and <code>-31</code>. Let’s check.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">head</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">completed</span><span class="hl-operator">$</span><span class="hl-variable">dep_delay</span> <span class="hl-operator">-</span> <span class="hl-variable">completed</span><span class="hl-operator">$</span><span class="hl-variable">arr_delay</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">3</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1]  -9 -16 -31</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">with</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">completed</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">identical</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">gain</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">dep_delay</span> <span class="hl-operator">-</span> <span class="hl-variable">arr_delay</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+</div>
+<p>If you and I agree ahead of time that “subtract column j from column i” is one
+of the things we’re allowed to do, all I need to give you is the operation and
+the two column indices. Now, instead of storing a whole column of data, we’re
+storing the instructions that let us re-generate that column.</p>
+<p>It’s worth noting that the rule doesn’t need to be right 100% of the time. If
+I’d gone in afterwards and changed the first value to <code>42</code>, I could just tell you
+“oh, and the first one’s 42”. As long as the rule is right often enough, the rule
+and its exceptions together will still be a good deal smaller than the column
+itself. On its own, <code>gain</code> takes up 252,266 bytes. If we’ve already saved
+<code>dep_delay</code> and <code>arr_delay</code>, it takes 401. Throw in that <code>42</code>, and it takes 419.</p>
+<p>There’s one slight complication here. <em>You’ve</em> seen the call to <code>mutate()</code>.
+<strong>rws</strong> hasn’t. It has to figure out that this relationship exists, check that
+it holds, and see whether describing it, together with any corrections, is
+actually cheaper than just writing out <code>gain</code>.</p>
+<p>So, what sorts of things are we willing to try? That depends on how long you’re
+willing to wait.</p>
+<p><strong>rws</strong> has <a href="https://kevinushey.github.io/rws/articles/codecs.html">quite a few codecs</a>
+up its sleeve, including some for things like hexadecimal keys and timestamps
+stored as strings. We’ll stick to the ones which matter most for our flights
+workspace.</p>
+</section>
+<section class="section level2" id="fast">
+<h2 class="anchored" data-anchor-id="fast">Fast</h2>
+<p>Let’s start with <code>compress = "fast"</code>.</p>
+<p>How many bits do we need to represent the month in which a flight took
+place? Four will do quite nicely. How many bits do we need to represent
+the year?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">unique</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">flights</span><span class="hl-operator">$</span><span class="hl-variable">year</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 2013</code></pre>
+</div>
+</div>
+<p>Once we’ve written down <code>2013</code>, we can get away with zero bits per
+element. <strong>rws</strong> can subtract the smallest value in a block from each
+element, and use just enough bits to represent the largest difference.
+This is called <a href="https://doi.org/10.1109/ICDE.1998.655800">frame-of-reference coding</a>.
+In fact, the first 65,536 entries in <code>flights$year</code> take up 7 bytes,
+including the bookkeeping required to read them back in.</p>
+<p>Alternatively, we can take the first byte of each integer, put those
+bytes next to one another, then do the same thing with the second byte,
+and so on. For example, on my machine,</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">x</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">writeBin</span><span class="hl-punctuation-bracket">(</span><span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">4</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">raw</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-variable">x</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] 01 00 00 00 02 00 00 00 03 00 00 00 04 00 00 00</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">as.raw</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">t</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">matrix</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">x</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">nrow</span> <span class="hl-operator">=</span> <span class="hl-number">4</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code> [1] 01 02 03 04 00 00 00 00 00 00 00 00 00 00 00 00</code></pre>
+</div>
+</div>
+<p>We’ve accomplished absolutely nothing as far as the size of <code>x</code> is
+concerned. We have, however, made life quite a bit easier for
+<a href="https://www.rfc-editor.org/rfc/rfc8878.html">Yann Collet’s Zstandard</a>,
+which now has a nice long run of zeroes to compress. You’ll find the
+same trick in the <a href="https://support.hdfgroup.org/documentation/hdf5/latest/group___d_c_p_l.html">shuffle filter in HDF5</a>.</p>
+<p>With <code>"fast"</code> we get down to <strong>65,152,195 bytes</strong>, in 0.14 seconds. Where on
+earth are all those bytes going?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">dim</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">adjusted_fit</span><span class="hl-operator">$</span><span class="hl-variable">qr</span><span class="hl-operator">$</span><span class="hl-variable">qr</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 300326     21</code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">rws_serialize</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">adjusted_fit</span><span class="hl-operator">$</span><span class="hl-variable">qr</span><span class="hl-operator">$</span><span class="hl-variable">qr</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">compress</span> <span class="hl-operator">=</span> <span class="hl-string">"fast"</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] 39797889</code></pre>
+<p>Oh.</p>
+</section>
+<section class="section level2" id="balanced">
+<h2 class="anchored" data-anchor-id="balanced">Balanced</h2>
+<p><code>"balanced"</code> is the default compression mode in <strong>rws</strong>. Let’s come
+back to the problem of saving <code>train</code>, given that we’ve already saved
+<code>completed</code>.</p>
+<p>One possibility is to save a vector of row indices into <code>completed</code>.
+And, having figured out which rows of <code>completed$dep_delay</code>
+gave us <code>train$dep_delay</code>, there’s a reasonably good chance that the
+same set of indices will work for <code>arr_delay</code>, <code>carrier</code>, and so on.
+In fact, for an ordered subset, we can just record a ‘yes’ or a ‘no’
+for each row, and re-use that information for all the matching columns.
+A similar idea is used by <a href="https://www.vldb.org/pvldb/vol10/p1130-huang.pdf">OrpheusDB</a> to store
+multiple versions of a table.</p>
+<p>We can also look for columns which are functions of other columns, as
+in our <code>gain</code> example above. There’s quite a bit of interesting work in
+the database community on <a href="https://arxiv.org/abs/2410.14066">automatically discovering these relationships</a>.</p>
+<p>What do we do about that 40MB matrix, though?</p>
+<p>If you’ve ever called <code>str()</code> on an <code>lm</code> object, you may have wondered
+what all that stuff in the <code>qr</code> component was for. In the process of
+fitting a linear model, R computes a <a href="https://stat.ethz.ch/R-manual/R-devel/library/base/html/qr.html">QR decomposition</a>
+of the model matrix, and hangs on to the result. Let’s take a look at
+a little piece of the matrix we started with.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">model.matrix</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">adjusted_fit</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">[</span><span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">4</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">5</span><span class="hl-punctuation-bracket">]</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  (Intercept) dep_delay distance hour carrierAA
+1           1         2     1400    5         0
+2           1         4     1416    5         0
+3           1         2     1089    5         1
+4           1        -1     1576    5         0</code></pre>
+</div>
+</div>
+<p>And the corresponding piece of the matrix we ended up with.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">adjusted_fit</span><span class="hl-operator">$</span><span class="hl-variable">qr</span><span class="hl-operator">$</span><span class="hl-variable">qr</span><span class="hl-punctuation-bracket">[</span><span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">4</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-number">1</span><span class="hl-operator">:</span><span class="hl-number">5</span><span class="hl-punctuation-bracket">]</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>    (Intercept)     dep_delay      distance       hour  carrierAA
+1 -5.480201e+02 -6.686857e+03 -5.731498e+05 -7200.5483 -53.556432
+2  1.824751e-03  2.186236e+04 -8.273120e+03   511.0815  -5.251043
+3  1.824751e-03  4.657898e-04 -4.034442e+05    24.6689 -21.413612
+4  1.824751e-03  6.030119e-04  1.299535e-03  2502.6662  -4.903058</code></pre>
+</div>
+</div>
+<p>Which of these two matrices would you rather compress?</p>
+<p>As it turns out, we can work backwards from the second matrix to recover
+columns of the first. Better still, we already have most of the first
+matrix lying around in our workspace! E.g. to reconstruct the column
+indicating whether a particular flight was operated by American Airlines,
+we can use the <code>carrier</code> column in our model frame.</p>
+<p>The rather neat trick here is that we can save the inputs, together
+with a few of the intermediate results computed by R’s <code>dqrdc2</code>
+Fortran routine, and <a href="https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/tools/qr-replay.md">replay those computations</a>
+when the workspace is loaded. We can then use the QR decomposition and
+the response to do much the same thing for the effects and residuals,
+following LINPACK’s <a href="https://netlib.org/linpack/dqrsl.f"><code>dqrsl</code></a>.</p>
+<p>At this point, you might reasonably ask why we’d go to all that trouble
+to recover the residuals. Surely we could just do the following?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">y</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">train</span><span class="hl-operator">$</span><span class="hl-variable">arr_delay</span>
+<span class="hl-variable">f</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">adjusted_fit</span><span class="hl-operator">$</span><span class="hl-variable">fitted.values</span>
+<span class="hl-variable">r</span> <span class="hl-operator">&lt;-</span> <span class="hl-variable">adjusted_fit</span><span class="hl-operator">$</span><span class="hl-variable">residuals</span>
+
+<span class="hl-function">all.equal</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span> <span class="hl-operator">-</span> <span class="hl-variable">f</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">r</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+</div>
+<p>Success!</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">identical</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span> <span class="hl-operator">-</span> <span class="hl-variable">f</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">r</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] FALSE</code></pre>
+</div>
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">sum</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span> <span class="hl-operator">-</span> <span class="hl-variable">f</span> <span class="hl-operator">!=</span> <span class="hl-variable">r</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 94697</code></pre>
+</div>
+</div>
+<p>Or perhaps not. Let’s take a look at the first offending observation.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">i</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">which</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span> <span class="hl-operator">-</span> <span class="hl-variable">f</span> <span class="hl-operator">!=</span> <span class="hl-variable">r</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">[</span><span class="hl-number">1</span><span class="hl-punctuation-bracket">]</span>
+<span class="hl-function">sprintf</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">"%.17f"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]</span> <span class="hl-operator">-</span> <span class="hl-variable">f</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">r</span><span class="hl-punctuation-bracket">[</span><span class="hl-variable">i</span><span class="hl-punctuation-bracket">]</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] "3.93298207415291401" "3.93298207415291445"</code></pre>
+</div>
+</div>
+<p>And, just for fun, what happens if we turn things around?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">identical</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">y</span> <span class="hl-operator">-</span> <span class="hl-variable">r</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">f</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] TRUE</code></pre>
+</div>
+</div>
+<p>R computed the residuals, and then subtracted those from the response
+to get the fitted values. Unfortunately, floating point arithmetic being
+what it is, we can’t always undo that subtraction by performing another
+subtraction. (The exact number of discrepancies you’ll see here depends
+on, amongst other things, the BLAS you’re using.)</p>
+<p>I don’t think I’d be terribly impressed with a serialization library
+which changed a third of the residuals in my model every time I saved
+and reloaded it. <strong>rws</strong> checks the result of the replay against the
+original, down to the last bit, and can store corrections or give up
+and save the data some other way.</p>
+<p>That check happens when the workspace is saved. <strong>rws</strong> runs the same
+computation it’ll later use to load the data, using its own arithmetic
+rather than whichever BLAS you have installed, and compares the result
+with the original, element by element. If an element doesn’t match, we
+write down which row it was in, and the 8 bytes that should have been
+there. If more than one in eight of the elements in a column are wrong,
+we give up and save that column directly. We also save a hash of the
+original, so that if the replay somehow produces a different answer when
+you load the workspace, you’ll get an error, rather than a slightly
+different model.</p>
+<p>For this workspace, we never had to write down a correction. On my machine,
+the QR matrices, effects and residuals for both models were all replayed
+exactly. You might not be quite so lucky with a different BLAS. For example,
+OpenBLAS on x86-64 can round the last few rows differently from the rest,
+and those rows would need to be saved as corrections.</p>
+<p>How much does all this buy us? I tried turning off a few of the codecs,
+one at a time, and re-saving the workspace.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">What’s been turned off?
+</th>
+<th style="text-align: right;">Bytes
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Nothing
+</td>
+<td style="text-align: right;">3,857,278
+</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Sharing rows between data frames
+</td>
+<td style="text-align: right;">13,451,172
+</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Replay of the QR decomposition
+</td>
+<td style="text-align: right;">16,176,870
+</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Replay of the effects and residuals
+</td>
+<td style="text-align: right;">9,396,302
+</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Derivation of columns from other columns
+</td>
+<td style="text-align: right;">7,674,424
+</td>
+</tr>
+</tbody>
+</table>
+<p>Incidentally, with all of these codecs enabled, the workspace took
+about 0.22 seconds to save. I think that’s a fairly good trade-off
+for the extra 80 milliseconds we spent relative to <code>"fast"</code>.</p>
+</section>
+<section class="section level2" id="compact">
+<h2 class="anchored" data-anchor-id="compact">Compact</h2>
+<p>What if we used the most aggressive of the three supported compression
+modes, and got rid of <em>everything</em> other than the original flights
+data set?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">length</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">rws_serialize</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">flights</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">compress</span> <span class="hl-operator">=</span> <span class="hl-string">"compact"</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] 1513718</code></pre>
+<p>Well, that’s somewhat discouraging.</p>
+<p>Have a look at the distances travelled by flights to Los Angeles.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">with</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">subset</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">flights</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">dest</span> <span class="hl-operator">==</span> <span class="hl-string">"LAX"</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">table</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">origin</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">distance</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>      distance
+origin  2454  2475
+   EWR  4912     0
+   JFK     0 11262</code></pre>
+</div>
+</div>
+<p>If I told you that we were flying to Los Angeles, you’d probably guess
+that we’d be flying 2,475 miles. If I also told you we were leaving
+from Newark, you’d presumably change your answer.</p>
+<p>How would you take advantage of this if you were writing a compressor?
+One possibility would be to build a big lookup table, mapping pairs of
+airports to distances. But then we’d have to save that table as well.</p>
+<p>There’s a nice way of side-stepping this issue. As I’m writing out
+the distances, I’ll keep track of how frequently I’ve seen each distance
+for a given pair of airports. As you’re reading them in, <em>you can do
+exactly the same thing</em>. By the time we get to the second flight from
+JFK to LAX, we’ve both seen the first one.</p>
+<p>If we haven’t seen a particular combination before, we can back off and
+ask a less specific question, e.g.&nbsp;how far have we flown to get to LAX
+from <em>any</em> airport? This is the basic idea behind Cleary and Witten’s
+<a href="https://doi.org/10.1109/TCOM.1984.1096090">prediction by partial matching</a>,
+with some refinements due to <a href="https://doi.org/10.1109/26.61469">Alistair Moffat</a>.
+We’ve taken a technique for predicting the next character in a piece
+of text, and used it to predict the next entry in a column of a data
+frame.</p>
+<p>We still have to communicate the actual answer. A <em>range coder</em> lets
+us spend very few bits on the answers we both expect, at the expense
+of spending more bits on the occasional surprise.</p>
+<p>How on earth do you write out less than one bit? Well, suppose I give
+you a <code>0</code> if you got the next ten distances right, and a <code>1</code> followed
+by the ten actual distances otherwise. If you do a good enough job
+guessing, we’ve gotten awfully close to a tenth of a bit per distance.
+A range coder is quite a bit more clever about this. See the section on
+arithmetic coding in Matt Mahoney’s
+<a href="https://mattmahoney.net/dc/dce.html">Data Compression Explained</a>
+if you’re curious as to how this actually works.</p>
+<p>Of course, this only works if you’ve already read in the columns you’d
+like to use to make your predictions. So there’s some benefit to being
+a little more intelligent about the order in which we write out the
+columns as well. See e.g.&nbsp;Gao and Parameswaran’s
+<a href="https://arxiv.org/abs/1602.04256">Squish</a>. We put the columns back in
+their original order when we read the data frame.</p>
+<p>For example, we can write the scheduled arrival time and arrival delay
+<em>before</em> the actual arrival time. Turning off column reordering cost us
+106,349 bytes. Turning off column
+contexts altogether nearly doubled the size of the file, from
+<strong>1,678,238 bytes</strong> to 3,246,389 bytes.</p>
+<p>That file also includes the results of our two calls to <code>predict()</code> –
+<strong>rws</strong> was able to
+<a href="https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/tools/prediction-replay.md">reproduce both vectors exactly</a>
+using the coefficients and the December data. Disabling just that
+optimization cost us another 155,937 bytes.</p>
+</section>
+<section class="section level2" id="experimental">
+<h2 class="anchored" data-anchor-id="experimental">Experimental</h2>
+<p>At this point, I think any reasonable person would have been quite
+happy with a 1.7MB file, and moved on to something else.</p>
+<p>Unfortunately, I’d already decided that the file should be less than 1MB.</p>
+<p>What if we allowed ourselves to cheat a little bit? Suppose we wrote a
+compressor specifically for the <strong>nycflights13</strong> data set. What would
+we do differently?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-variable">aa1</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">subset</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">flights</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">carrier</span> <span class="hl-operator">==</span> <span class="hl-string">"AA"</span> <span class="hl-operator">&amp;</span> <span class="hl-variable">flight</span> <span class="hl-operator">==</span> <span class="hl-number">1</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">head</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">as.data.frame</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">aa1</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">[</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span>
+  <span class="hl-string">"day"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"origin"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"dest"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"sched_dep_time"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"dep_delay"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"tailnum"</span>
+<span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">]</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  day origin dest sched_dep_time dep_delay tailnum
+1   1    JFK  LAX            900        -4  N324AA
+2   2    JFK  LAX            900        -5  N336AA
+3   3    JFK  LAX            900        -5  N327AA
+4   4    JFK  LAX            900        -2  N328AA
+5   5    JFK  LAX            900        -9  N328AA
+6   6    JFK  LAX            900         5  N327AA</code></pre>
+</div>
+</div>
+<p>American Airlines flight 1 was scheduled to fly from JFK to LAX on
+364 days in 2013, at one of three times.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">table</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">aa1</span><span class="hl-operator">$</span><span class="hl-variable">sched_dep_time</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+900 910 915 
+203  85  76 </code></pre>
+</div>
+</div>
+<p>It seems a little silly to write out the same flight 364 times.
+Couldn’t we just save a flight schedule, and then describe the various
+ways in which the airlines failed to adhere to that schedule?</p>
+<p>We actually tried this. We had a compressor which knew about airlines,
+routes, flight numbers, aircraft turnaround times, and so on. We
+compressed the flights data set, bundled up the code required to
+decompress it, included the R code used to perform the analysis, and
+re-ran that code on decompression. We even allowed ourselves to store
+any differences between the resulting workspace file and the original.</p>
+<p>The whole archive, including the source code for the decoder, came in
+at <strong>976,251 bytes</strong>. On the machine we ran this on, the reconstructed
+file was byte-for-byte identical to the original, uncompressed <code>.rws</code>
+file. We didn’t need to store a single correction.</p>
+<p>I was quite pleased with this, although I had some reservations about
+the utility of an R package for saving the results of one particular
+analysis of flights departing New York City in 2013.</p>
+<p>So, how much of this could we figure out given just the objects in the
+workspace? A second prototype, which dispensed with both the airline-specific
+code and the analysis script, squeaked by at 997,623 bytes. We even ran
+this one with <strong>nycflights13</strong> unavailable, lest we be tempted to
+implement our decompressor as <code>function(...) nycflights13::flights</code>.</p>
+<p>These were both stand-alone experiments. The version you can play
+with in <a href="https://github.com/kevinushey/rws/pull/709">this pull request</a>
+adds a new compression mode to <strong>rws</strong>, <code>compress = "experimental"</code>.</p>
+<p>My favourite bit of this is what the
+<a href="https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/src/rws-tablecodec-plan.h">table compressor</a>
+came up with when given the <code>flights</code> data frame. It gets a collection
+of columns of numbers. It doesn’t even get the column names. If we put
+the names back in, the grouping it decided on was</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">group_by</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">flights</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">carrier</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">flight</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">origin</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable">dest</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+</div>
+<p>It also picked out a period of 7 days. We’ve more or less rediscovered
+the notion of a weekly flight schedule.</p>
+<p>How? In large part, brute force. Try grouping the rows in various
+ways, try compressing a sample of the data, and see how many bytes
+we end up with. Save the winning recipe in the file so that the
+poor soul loading the workspace doesn’t have to do all this again.</p>
+<p>There’s a fun little wrinkle here. Have a look at the 872nd flight in
+the data set.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">as.data.frame</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">flights</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">[</span><span class="hl-number">872</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">"sched_dep_time"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"dep_delay"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"dep_time"</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">]</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>    sched_dep_time dep_delay dep_time
+872            559         4      603</code></pre>
+</div>
+</div>
+<p>Apparently, 559 + 4 = 603. If you’re writing a compressor for airline
+data, you know that 559 means 5:59 AM. If you’re writing a compressor
+for arbitrary R data frames, every once in a while it’s worth checking
+whether some of the integers you’ve been handed happen to be times
+of day. In this case we can convert the scheduled departure time to
+minutes past midnight, add the delay, and convert the result back again.</p>
+<p>There’s another wrinkle. Having gone to all this trouble to put the
+flights into a more convenient order, we need to put them back in the
+order we found them. How hard can that be? Just sort by date and
+departure time, right?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">as.data.frame</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">flights</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">[</span><span class="hl-number">5</span><span class="hl-operator">:</span><span class="hl-number">6</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">c</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">"month"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"day"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"carrier"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"flight"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-string">"dep_time"</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">]</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+<div class="cell-output cell-output-stdout">
+<pre><code>  month day carrier flight dep_time
+5     1   1      DL    461      554
+6     1   1      UA   1696      554</code></pre>
+</div>
+</div>
+<p>Was it Delta or United that came first? We spent about 5,900 bytes
+answering that question for the various ties in this data set.</p>
+<p>Of course, figuring out when a flight was <em>supposed</em> to depart only
+gets you so far. To predict how late it actually left, we might want
+to know e.g.&nbsp;which airport it was leaving from, the time of day, and
+how late the other planes leaving that airport were. We can make a
+number of different predictions, and combine them, giving more weight
+to the ones that have been doing a good job thus far. The reader,
+again, can play along at home.</p>
+<p>This technique is called <em>context mixing</em>. If you’ve ever gone down
+the rabbit hole of trying to compress a file as much as is humanly
+possible, you’ve probably bumped into Matt Mahoney’s
+<a href="https://mattmahoney.net/dc/paq.html">PAQ</a> family of compressors.
+<strong>rws</strong> also uses ideas from PAQ to predict the individual bits in
+e.g.&nbsp;the serialized R functions which come along for the ride when
+you save a <strong>ggplot2</strong> plot.</p>
+<p>We can even give the compressor a head start by showing it a few
+<a href="https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/tools/train-plot-dictionary.R">example plots and model fits</a>
+made using synthetic data. Both the writer and the reader have access
+to these examples, as they’re bundled with <strong>rws</strong>.</p>
+<p>Finally, remember the ‘yes’ or ‘no’ we were saving for each row
+of a data frame? Suppose we want to record which rows of <code>flights</code>
+made it into <code>completed</code>. How hard do you think it would be to predict
+that, given that we already know which observations in
+<code>arr_delay</code> and <code>dep_delay</code> were <code>NA</code>? We can
+<a href="https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/src/rws-rows.c#L12-L25">compress the row indices themselves</a>
+using exactly that information.</p>
+</section>
+<section class="section level2" id="so-did-we-make-it">
+<h2 class="anchored" data-anchor-id="so-did-we-make-it">So, Did We Make It?</h2>
+<p>Let’s start a clean R session in the <strong>rws</strong> source directory, with
+<a href="https://github.com/kevinushey/rws/tree/e360cf45880c1e711ff4a77f43f0797efc1fc287">the experimental version</a>
+of the package installed. We’ll use <code>local()</code> to avoid inadvertently
+saving the code for all of our other benchmarks as well.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-function">library</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">rws</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-function">local</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">{</span>
+  <span class="hl-function">source</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">"tools/workspaces.R"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">local</span> <span class="hl-operator">=</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">eval</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">workspaces</span><span class="hl-operator">$</span><span class="hl-variable">flights</span><span class="hl-operator">$</span><span class="hl-variable">code</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">globalenv</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-variable">path</span> <span class="hl-operator">&lt;-</span> <span class="hl-function">tempfile</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">rws_save</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">path</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">compress</span> <span class="hl-operator">=</span> <span class="hl-string">"experimental"</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">file.size</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">path</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>[1] 984736</code></pre>
+<p>With <strong>15,264 bytes</strong> to spare!</p>
+<p>Of those 984,736 bytes, 963,355 went towards the table coder’s output
+for <code>flights</code>. That leaves 21,381 bytes for everything else, including
+the strings referred to by the table, the two plots, both fitted models,
+and the remaining five data frames. I also tried loading the workspace in a fresh R
+session, and was able to reproduce both sets of predictions without
+ever loading the <strong>nycflights13</strong> namespace.</p>
+<p>Just to convince myself that all that mucking about with flight
+schedules was worth it, I tried turning off the table compressor
+(<code>Sys.setenv(RWS_TABLES = "0")</code>) and leaving everything else in
+experimental mode alone. The file grew to 1,526,755 bytes.</p>
+<p>Here’s how long all of this took on my machine.</p>
+<table class="caption-top table">
+<colgroup>
+<col>
+<col>
+<col>
+<col>
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Method
+</th>
+<th style="text-align: right;">Bytes
+</th>
+<th style="text-align: right;">Save (s)
+</th>
+<th style="text-align: right;">Load (s)
+</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>save.image()</code>
+</td>
+<td style="text-align: right;">100,120,368
+</td>
+<td style="text-align: right;">10.246
+</td>
+<td style="text-align: right;">1.424
+</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>rws_save(compress = "fast")</code>
+</td>
+<td style="text-align: right;">65,152,195
+</td>
+<td style="text-align: right;">0.142
+</td>
+<td style="text-align: right;">0.119
+</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>rws_save(compress = "balanced")</code>
+</td>
+<td style="text-align: right;">3,857,278
+</td>
+<td style="text-align: right;">0.219
+</td>
+<td style="text-align: right;">0.049
+</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>rws_save(compress = "compact")</code>
+</td>
+<td style="text-align: right;">1,678,238
+</td>
+<td style="text-align: right;">0.697
+</td>
+<td style="text-align: right;">0.143
+</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>rws_save(compress = "experimental")</code>
+</td>
+<td style="text-align: right;">984,736
+</td>
+<td style="text-align: right;">290.255
+</td>
+<td style="text-align: right;">29.338
+</td>
+</tr>
+</tbody>
+</table>
+<p>These are single runs of the same ten-object workspace, using R 4.6.1
+on an Apple silicon Mac, with <strong>nycflights13</strong> 1.0.2 and <strong>ggplot2</strong> 4.0.5.
+The <a href="https://github.com/kevinushey/rws/pull/709">pull request</a> reports
+988,803 bytes in a separate run. I checked the restored data frames,
+model components, predictions and plot layers, and that the plots
+still shared their data with <code>train</code>.</p>
+<p>Please take the word “experimental” seriously here. There’s no guarantee
+that a future version of <strong>rws</strong> will be able to read one of these files.
+And, if your workspace consists primarily of a single large matrix of
+random numbers, I’m afraid you’re going to be sorely disappointed.</p>
+</section>
+<section class="section level2" id="a-bit-about-ai">
+<h2 class="anchored" data-anchor-id="a-bit-about-ai">A Bit About AI</h2>
+<p>This is where I confess my sins: this project was largely vibe-coded with
+Claude and ChatGPT. My role in the project has mostly been asking my AI agents
+“what if you tried this?”, and “can you make it better?”. I gave AI the goals
+and structure of the project, and it went to town. My workflow has primarily
+been a combination of Claude-prepared pull requests, with adversarial reviews
+using <a href="https://www.roborev.io/">roborev</a> and ChatGPT.</p>
+<p>My opinion is that AI is uniquely well suited for authoring a compression tool:</p>
+<ul>
+<li>The objective is clear: an object should be identical following a round-trip of serialization and deserialization.</li>
+<li>AI is <em>exceptionally</em> good at linking together disparate pieces of knowledge in novel ways.</li>
+<li>The API is “obvious”: methods for saving and loading, and some knobs for controlling compression levels.</li>
+</ul>
+<p>In other words, <a aria-label="rws, Shannon (1948)" href="https://courses.washington.edu/ee567/handouts/shannon1948.pdf" title="Shannon (1948), A Mathematical Theory of Communication"><strong>rws</strong></a>
+<a aria-label="is, Huffman (1952)" href="https://cs.nyu.edu/home/people/in_memoriam/roweis/csc310-2006/extras/huffman_1952_minimum-redundancy-codes.pdf" title="Huffman (1952), A Method for the Construction of Minimum-Redundancy Codes">is</a>,
+<a aria-label="more, Householder (1958)" href="https://web.stanford.edu/class/cme324/classics/householder.pdf" title="Householder (1958), Unitary Triangularization of a Nonsymmetric Matrix">more</a>
+<a aria-label="or, Martin (1979)" href="https://sachingarg.com/compression/entropy_coding/range_coder.pdf" title="Martin (1979), Range Encoding: An Algorithm for Removing Redundancy from a Digitised Message">or</a>
+<a aria-label="less, Dongarra et al. (1990)" href="https://netlib.org/utk/people/JackDongarra/PAPERS/Set-of-Level-3-Basic-Linear-Algebra-Subprograms.pdf" title="Dongarra et al. (1990), A Set of Level 3 Basic Linear Algebra Subprograms">less</a>,
+<a aria-label="a, Moffat (1990)" href="https://cs.nyu.edu/home/people/in_memoriam/roweis/csc310-2006/extras/implementing_ppm.pdf" title="Moffat (1990), Implementing the PPM Data Compression Scheme">a</a>
+<a aria-label="katamari, Fenwick (1994)" href="https://blogs.asarkar.com/assets/docs/algorithms/Fenwick%20Tree%20-%20Fenwick.pdf" title="Fenwick (1994), A New Data Structure for Cumulative Frequency Tables">katamari</a>
+<a aria-label="of, Quinlan and Dorward (2002)" href="https://www.usenix.org/conference/fast-02/venti-new-approach-archival-data-storage" title="Quinlan and Dorward (2002), Venti: A New Approach to Archival Data Storage">of</a>
+<a aria-label="compression, Buchsbaum, Fowler and Giancarlo (2003)" href="https://arxiv.org/abs/cs/0203018" title="Buchsbaum, Fowler and Giancarlo (2003), Improving Table Compression with Combinatorial Optimization">compression</a>
+<a aria-label="research, Mahoney (2005)" href="https://mattmahoney.net/dc/cs200516.pdf" title="Mahoney (2005), Adaptive Weighing of Context Models for Lossless Data Compression">research</a>
+<a aria-label="from, Abadi, Madden and Ferreira (2006)" href="https://www.cs.umd.edu/~abadi/papers/abadisigmod06.pdf" title="Abadi, Madden and Ferreira (2006), Integrating Compression and Execution in Column-Oriented Database Systems">from</a>
+<a aria-label="all, Lindstrom and Isenburg (2006)" href="https://computing.llnl.gov/projects/fpzip" title="Lindstrom and Isenburg (2006), Fast and Efficient Compression of Floating-Point Data">all</a>
+<a aria-label="over, Raman and Swart (2006)" href="https://www.vldb.org/conf/2006/p858-raman.pdf" title="Raman and Swart (2006), How to Wring a Table Dry: Entropy Compression of Relations and Querying of Compressed Relations">over</a>
+<a aria-label="the, Zukowski et al. (2006)" href="https://ir.cwi.nl/pub/15564" title="Zukowski et al. (2006), Super-Scalar RAM-CPU Cache Compression">the</a>
+<a aria-label="world, Abadi (2007)" href="https://www.cs.umd.edu/~abadi/papers/abadicidr07.pdf" title="Abadi (2007), Column-Stores for Wide and Sparse Data">world</a>.
+<a aria-label="If, Burtscher and Ratanaworabhan (2009)" href="https://userweb.cs.txstate.edu/~burtscher/papers/tc09.pdf" title="Burtscher and Ratanaworabhan (2009), FPC: A High-Speed Compressor for Double-Precision Floating-Point Data">If</a>
+<a aria-label="there's, Melnik et al. (2010)" href="https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets-2/" title="Melnik et al. (2010), Dremel: Interactive Analysis of Web-Scale Datasets">there’s</a>
+<a aria-label="anything, Duda (2013)" href="https://arxiv.org/abs/1311.2540" title="Duda (2013), Asymmetric Numeral Systems: Entropy Coding Combining Speed of Huffman Coding with Compression Rate of Arithmetic Coding">anything</a>
+<a aria-label="novel, Lemire and Boytsov (2015)" href="https://arxiv.org/abs/1209.2137" title="Lemire and Boytsov (2015), Decoding Billions of Integers per Second Through Vectorization">novel</a>
+<a aria-label="about, Pelkonen et al. (2015)" href="https://www.vldb.org/pvldb/vol8/p1816-teller.pdf" title="Pelkonen et al. (2015), Gorilla: A Fast, Scalable, In-Memory Time Series Database">about</a>
+<a aria-label="rws, Gao and Parameswaran (2016)" href="https://arxiv.org/abs/1602.04256" title="Gao and Parameswaran (2016), Squish: Near-Optimal Compression for Archival of Relational Datasets"><strong>rws</strong></a>,
+<a aria-label="it's, Huang et al. (2017)" href="https://www.vldb.org/pvldb/vol10/p1130-huang.pdf" title="Huang et al. (2017), OrpheusDB: Bolt-on Versioning for Relational Databases">it’s</a>
+<a aria-label="the, Jiang et al. (2020)" href="https://www.vldb.org/pvldb/vol13/p925-jiang.pdf" title="Jiang et al. (2020), PIDS: Attribute Decomposition for Improved Compression and Query Performance in Columnar Storage">the</a>
+<a aria-label="particular, Rodrigues, Luo and Yuan (2021)" href="https://www.usenix.org/conference/osdi21/presentation/rodrigues" title="Rodrigues, Luo and Yuan (2021), CLP: Efficient and Scalable Search on Compressed Text Logs">particular</a>
+<a aria-label="mix, Afroozeh et al. (2023)" href="https://ir.cwi.nl/pub/33334" title="Afroozeh et al. (2023), ALP: Adaptive Lossless Floating-Point Compression">mix</a>
+<a aria-label="of, Glas (2023)" href="https://homepages.cwi.nl/~boncz/msc/2023-ThomasGlas.pdf" title="Glas (2023), Exploiting Column Correlations for Compression">of</a>
+<a aria-label="things, Kuschewski et al. (2023)" href="https://www.cs.cit.tum.de/fileadmin/w00cfj/dis/papers/btrblocks.pdf" title="Kuschewski et al. (2023), BtrBlocks: Efficient Columnar Compression for Data Lakes">things</a>
+<a aria-label="we've, Liu et al. (2024)" href="https://arxiv.org/abs/2403.17229" title="Liu et al. (2024), Corra: Correlation-Aware Column Compression">we’ve</a>
+<a aria-label="rolled, Stoian et al. (2024)" href="https://arxiv.org/abs/2410.14066" title="Stoian et al. (2024), Lightweight Correlation-Aware Table Compression">rolled</a>
+<a aria-label="up, Loncaric, Jeppesen and Zinberg (2025)" href="https://arxiv.org/abs/2502.06112" title="Loncaric, Jeppesen and Zinberg (2025), Pcodec: Better Compression for Numerical Sequences">up</a>.</p>
+<p>However, given that this is an AI-driven project, I think it’s exceptionally important to give credit where credit is due. I did not do anything particularly special here. <strong>rws</strong> is very much standing on the shoulders of giants.</p>
+<p>One last question. How long does it take to just re-run the analysis in a fresh R session?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold">
+<div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r"><span class="hl-comment"># from the root of the rws repository</span>
+<span class="hl-function">local</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">{</span>
+  <span class="hl-function">source</span><span class="hl-punctuation-bracket">(</span><span class="hl-string">"tools/workspaces.R"</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-variable-parameter">local</span> <span class="hl-operator">=</span> <span class="hl-boolean">TRUE</span><span class="hl-punctuation-bracket">)</span>
+  <span class="hl-function">system.time</span><span class="hl-punctuation-bracket">(</span><span class="hl-function">eval</span><span class="hl-punctuation-bracket">(</span><span class="hl-variable">workspaces</span><span class="hl-operator">$</span><span class="hl-variable">flights</span><span class="hl-operator">$</span><span class="hl-variable">code</span><span class="hl-punctuation-delimiter">,</span> <span class="hl-function">globalenv</span><span class="hl-punctuation-bracket">(</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span><span class="hl-punctuation-bracket">)</span>
+<span class="hl-punctuation-bracket">}</span><span class="hl-punctuation-bracket">)</span></code></pre></div>
+<button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
+</div>
+</div>
+<pre><code>   user  system elapsed
+  1.171   0.047   1.219</code></pre>
+<p>I think I’ll save the script.</p>
+</section>
+
+]]></description>
+<category>r</category>
+<category>compression</category>
+<guid>https://kevinushey.github.io/blog/posts/2026-12-26-stuffing-a-231-mb-workspace-into-one-megabyte.html</guid>
+<pubDate>Sat, 26 Dec 2026 00:00:00 +0000</pubDate>
+</item>
 <item>
 <title>The RStudio macOS Rendering Bug</title>
 <link>https://kevinushey.github.io/blog/posts/2019-03-09-the-macos-rendering-bug.html</link>
@@ -409,7 +1281,7 @@ RStudio Startup
     .Internal(file(description, open, blocking, encoding, method, 
         raw))
 }
-&lt;bytecode: 0x77822eb150&gt;
+&lt;bytecode: 0x7753cdf150&gt;
 &lt;environment: namespace:base&gt;</code></pre>
 </div>
 </div>
@@ -1988,7 +2860,7 @@ this:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>$first.eval
-&lt;environment: 0x78dcd86dd0&gt;
+&lt;environment: 0x79dc9b67b0&gt;
 
 $first.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -1997,7 +2869,7 @@ $first.formals
 [1] "a" "b" "c"
 
 $second.eval
-&lt;environment: 0x78dcd88e78&gt;
+&lt;environment: 0x79dc9b8858&gt;
 
 $second.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -2091,7 +2963,7 @@ argument names to default values (if they exist).</p>
 <div class="cell-output cell-output-stdout">
 <pre><code>function (n, mean = 0, sd = 1) 
 .Call(C_rnorm, n, mean, sd)
-&lt;bytecode: 0x78dd7761c8&gt;
+&lt;bytecode: 0x79dd495ab8&gt;
 &lt;environment: namespace:stats&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -2135,7 +3007,7 @@ symbol directly throws an error:</p>
 <button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>@10353d6d0 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
+<pre><code>@101139460 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
 <div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
@@ -2388,7 +3260,7 @@ call it <code>evalf()</code>, for ‘evaluate function’.</p>
 <button aria-label="Copy code" class="code-copy-button" title="Copy to Clipboard"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1]  1.9860498 -0.3236058</code></pre>
+<pre><code>[1] -0.7924553 -1.0533517</code></pre>
 </div>
 </div>
 <p><em>Voila!</em></p>
@@ -4645,9 +5517,9 @@ how much does it really matter?</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: nanoseconds
- expr   min    lq     mean median      uq   max neval
-    R 10783 11193 12129.03  11398 11664.5 69495   100
-  Cpp   902   984  1233.28   1148  1271.0  9758   100</code></pre>
+ expr   min    lq     mean  median    uq   max neval
+    R 10742 10947 11613.25 11131.5 11398 46576   100
+  Cpp   820   943  1201.71  1107.0  1189 12587   100</code></pre>
 </div>
 </div>
 <p>Yuck! <code>R</code> is really, really slow when it comes to taking
@@ -4810,7 +5682,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf("no method found for %s(., n=%s) and class %s", 
         "head", deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x783e9204d8&gt;
+&lt;bytecode: 0x7c4cd71738&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -4834,7 +5706,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf("no method found for %s(., n=%s) and class %s", 
         "tail", deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x7840740510&gt;
+&lt;bytecode: 0x7c4cdb1770&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 </div>
@@ -4883,9 +5755,9 @@ a little bit of <code>Rcpp</code>:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min      lq     mean  median       uq      max neval
-    R 494.542 531.032 878.4074 546.202 651.5720 20897.00   100
-  cpp  47.150  51.824 142.9555  56.457  62.3405  1208.68   100</code></pre>
+ expr     min      lq     mean   median       uq       max neval
+    R 468.015 516.067 852.7565 547.9035 606.7795 22038.853   100
+  cpp  44.034  50.225 135.8428  56.0470  65.9075   910.159   100</code></pre>
 </div>
 </div>
 <p>This (somewhat overly simplified) implementation has
@@ -4952,10 +5824,10 @@ also call</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq     mean   median       uq      max neval
-    R 525.415 539.7650 650.7881 546.7145 597.2675 1372.598   100
-  Cpp  49.569  53.2795 125.7253  56.2725  60.5570 1201.013   100
-  len 244.032 259.5095 360.6266 277.8775 384.6620 1002.245   100</code></pre>
+ expr     min       lq     mean   median       uq       max neval
+    R 470.967 528.6335 833.8154 540.1545 594.8485 21989.776   100
+  Cpp  42.189  51.5370 110.6217  55.4320  59.3475   910.733   100
+  len 243.130 266.7870 325.7183 273.2240 287.9225  1088.099   100</code></pre>
 </div>
 </div>
 <p>Look at that – basically on par with our <code>head_cpp</code>
