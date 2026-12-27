@@ -640,6 +640,41 @@ random numbers, I'm afraid you're going to be sorely disappointed.
 One of the things I think AI is exceptionally good at is mashing
 together bits and pieces of human achievement.
 
+[**rws**](https://courses.washington.edu/ee567/handouts/shannon1948.pdf "Shannon (1948), A Mathematical Theory of Communication"){aria-label="rws, Shannon (1948)"}
+[is](https://cs.nyu.edu/home/people/in_memoriam/roweis/csc310-2006/extras/huffman_1952_minimum-redundancy-codes.pdf "Huffman (1952), A Method for the Construction of Minimum-Redundancy Codes"){aria-label="is, Huffman (1952)"},
+[more](https://web.stanford.edu/class/cme324/classics/householder.pdf "Householder (1958), Unitary Triangularization of a Nonsymmetric Matrix"){aria-label="more, Householder (1958)"}
+[or](https://sachingarg.com/compression/entropy_coding/range_coder.pdf "Martin (1979), Range Encoding: An Algorithm for Removing Redundancy from a Digitised Message"){aria-label="or, Martin (1979)"}
+[less](https://netlib.org/utk/people/JackDongarra/PAPERS/Set-of-Level-3-Basic-Linear-Algebra-Subprograms.pdf "Dongarra et al. (1990), A Set of Level 3 Basic Linear Algebra Subprograms"){aria-label="less, Dongarra et al. (1990)"},
+[a](https://cs.nyu.edu/home/people/in_memoriam/roweis/csc310-2006/extras/implementing_ppm.pdf "Moffat (1990), Implementing the PPM Data Compression Scheme"){aria-label="a, Moffat (1990)"}
+[katamari](https://blogs.asarkar.com/assets/docs/algorithms/Fenwick%20Tree%20-%20Fenwick.pdf "Fenwick (1994), A New Data Structure for Cumulative Frequency Tables"){aria-label="katamari, Fenwick (1994)"}
+[of](https://www.usenix.org/conference/fast-02/venti-new-approach-archival-data-storage "Quinlan and Dorward (2002), Venti: A New Approach to Archival Data Storage"){aria-label="of, Quinlan and Dorward (2002)"}
+[compression](https://arxiv.org/abs/cs/0203018 "Buchsbaum, Fowler and Giancarlo (2003), Improving Table Compression with Combinatorial Optimization"){aria-label="compression, Buchsbaum, Fowler and Giancarlo (2003)"}
+[research](https://mattmahoney.net/dc/cs200516.pdf "Mahoney (2005), Adaptive Weighing of Context Models for Lossless Data Compression"){aria-label="research, Mahoney (2005)"}
+[from](https://www.cs.umd.edu/~abadi/papers/abadisigmod06.pdf "Abadi, Madden and Ferreira (2006), Integrating Compression and Execution in Column-Oriented Database Systems"){aria-label="from, Abadi, Madden and Ferreira (2006)"}
+[all](https://computing.llnl.gov/projects/fpzip "Lindstrom and Isenburg (2006), Fast and Efficient Compression of Floating-Point Data"){aria-label="all, Lindstrom and Isenburg (2006)"}
+[over](https://www.vldb.org/conf/2006/p858-raman.pdf "Raman and Swart (2006), How to Wring a Table Dry: Entropy Compression of Relations and Querying of Compressed Relations"){aria-label="over, Raman and Swart (2006)"}
+[the](https://ir.cwi.nl/pub/15564 "Zukowski et al. (2006), Super-Scalar RAM-CPU Cache Compression"){aria-label="the, Zukowski et al. (2006)"}
+[world](https://www.cs.umd.edu/~abadi/papers/abadicidr07.pdf "Abadi (2007), Column-Stores for Wide and Sparse Data"){aria-label="world, Abadi (2007)"}.
+[If](https://userweb.cs.txstate.edu/~burtscher/papers/tc09.pdf "Burtscher and Ratanaworabhan (2009), FPC: A High-Speed Compressor for Double-Precision Floating-Point Data"){aria-label="If, Burtscher and Ratanaworabhan (2009)"}
+[there's](https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets-2/ "Melnik et al. (2010), Dremel: Interactive Analysis of Web-Scale Datasets"){aria-label="there's, Melnik et al. (2010)"}
+[anything](https://arxiv.org/abs/1311.2540 "Duda (2013), Asymmetric Numeral Systems: Entropy Coding Combining Speed of Huffman Coding with Compression Rate of Arithmetic Coding"){aria-label="anything, Duda (2013)"}
+[novel](https://arxiv.org/abs/1209.2137 "Lemire and Boytsov (2015), Decoding Billions of Integers per Second Through Vectorization"){aria-label="novel, Lemire and Boytsov (2015)"}
+[about](https://www.vldb.org/pvldb/vol8/p1816-teller.pdf "Pelkonen et al. (2015), Gorilla: A Fast, Scalable, In-Memory Time Series Database"){aria-label="about, Pelkonen et al. (2015)"}
+[**rws**](https://arxiv.org/abs/1602.04256 "Gao and Parameswaran (2016), Squish: Near-Optimal Compression for Archival of Relational Datasets"){aria-label="rws, Gao and Parameswaran (2016)"},
+[it's](https://www.vldb.org/pvldb/vol10/p1130-huang.pdf "Huang et al. (2017), OrpheusDB: Bolt-on Versioning for Relational Databases"){aria-label="it's, Huang et al. (2017)"}
+[the](https://www.vldb.org/pvldb/vol13/p925-jiang.pdf "Jiang et al. (2020), PIDS: Attribute Decomposition for Improved Compression and Query Performance in Columnar Storage"){aria-label="the, Jiang et al. (2020)"}
+[particular](https://www.usenix.org/conference/osdi21/presentation/rodrigues "Rodrigues, Luo and Yuan (2021), CLP: Efficient and Scalable Search on Compressed Text Logs"){aria-label="particular, Rodrigues, Luo and Yuan (2021)"}
+[mix](https://ir.cwi.nl/pub/33334 "Afroozeh et al. (2023), ALP: Adaptive Lossless Floating-Point Compression"){aria-label="mix, Afroozeh et al. (2023)"}
+[of](https://homepages.cwi.nl/~boncz/msc/2023-ThomasGlas.pdf "Glas (2023), Exploiting Column Correlations for Compression"){aria-label="of, Glas (2023)"}
+[things](https://www.cs.cit.tum.de/fileadmin/w00cfj/dis/papers/btrblocks.pdf "Kuschewski et al. (2023), BtrBlocks: Efficient Columnar Compression for Data Lakes"){aria-label="things, Kuschewski et al. (2023)"}
+[we've](https://arxiv.org/abs/2403.17229 "Liu et al. (2024), Corra: Correlation-Aware Column Compression"){aria-label="we've, Liu et al. (2024)"}
+[rolled](https://arxiv.org/abs/2410.14066 "Stoian et al. (2024), Lightweight Correlation-Aware Table Compression"){aria-label="rolled, Stoian et al. (2024)"}
+[up](https://arxiv.org/abs/2502.06112 "Loncaric, Jeppesen and Zinberg (2025), Pcodec: Better Compression for Numerical Sequences"){aria-label="up, Loncaric, Jeppesen and Zinberg (2025)"}.
+
+(Those are all separate links, by the way. I ran out of words before
+I ran out of papers.)
+
+Now, I'm using the term 'compression research' rather loosely here.
 Have a look at this comment in the
 [original LINPACK source](https://netlib.org/linpack/dqrdc.f).
 
