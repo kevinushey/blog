@@ -1,0 +1,735 @@
+---
+title: "Stuffing a 231 MB workspace into one megabyte"
+date: 2026-12-26
+categories: [r, compression]
+---
+
+Over the past couple of weeks, I've been working on an R package called
+[**rws**](https://github.com/kevinushey/rws). It's built to serialize R
+workspaces as quickly and compactly as possible.
+
+This blog post will explore some of the compression codecs that make this
+possible, by way of a slightly silly challenge: taking a fairly ordinary R
+workspace, and seeing if we can stuff it into a single megabyte.
+
+
+## The Workspace
+
+Let's suppose that you're sitting on the tarmac at JFK, waiting for your
+plane to take off. Your flight was supposed to have left an hour ago. How
+late are you going to be getting in?
+
+As luck would have it, you're an R user, you have your laptop with you,
+and you've installed the [**nycflights13**](https://nycflights13.tidyverse.org/reference/flights.html)
+package.
+
+```{r}
+#| include: false
+knitr::opts_chunk$set(comment = NA, error = FALSE)
+options(width = 72)
+```
+
+```{r}
+#| message: false
+library(dplyr)
+library(tidyr)
+
+flights <- nycflights13::flights
+dim(flights)
+```
+
+Let's get rid of the flights for which we're missing either the departure
+or arrival delay, and see how much time we were able to make up en route.
+We'll set aside the flights in December so we can later see how well our
+predictions fared.
+
+```{r}
+completed <- flights |>
+  drop_na(dep_delay, arr_delay) |>
+  mutate(gain = dep_delay - arr_delay)
+
+train <- filter(completed, month < 12)
+test  <- filter(completed, month == 12)
+```
+
+And, since we've got some time to kill, let's fit a couple of linear models.
+
+```{r}
+simple_fit <- lm(arr_delay ~ dep_delay, data = train)
+adjusted_fit <- lm(
+  arr_delay ~ dep_delay + distance + hour + carrier + origin,
+  data = train
+)
+```
+
+How late are we going to be? Let's make a guess.
+
+```{r}
+predict(simple_fit, newdata = data.frame(dep_delay = 60))
+```
+
+I'm not entirely certain we needed a linear model to come to this conclusion.
+
+Throw in a couple of **ggplot2** plots, our predictions for December,
+and a data frame summarizing how well we did, and we have the
+[workspace](https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/tools/workspaces.R#L38-L87)
+I've been using to benchmark **rws**. (If you're curious as to how
+much the second model helped, the full analysis is available
+[here](https://kevinushey.github.io/rws/articles/benchmark.html).)
+
+How much space does all of this take up? On my machine,
+`lobstr::obj_size()` puts the ten objects together at 230.73 MB,
+counting shared data just once. Calling `save.image()` produces a
+100,120,368-byte `.RData` file.
+
+For reasons which I don't think I could adequately justify to anyone,
+including myself, I wanted to see if we could get this down to less than
+1MB. And, just to make things a little more difficult for ourselves, let's
+agree that a megabyte is 1,000,000 bytes.
+
+```{r}
+1000000 / nrow(flights)
+```
+
+We have just under 3 bytes per flight. An R integer takes 4 bytes.
+There are 19 columns. And we haven't gotten to the models yet.
+
+
+## What is rws?
+
+**rws** is an R package for serializing R objects. You can use
+`rws_write()` and `rws_read()` in much the same way you'd use `saveRDS()`
+and `readRDS()`, or `rws_save()` and `rws_load()` as you might use `save()`
+and `load()`.
+
+Why bother writing yet another R package for serializing R objects?
+Well, consider the following.
+
+```{r}
+length(serialize(train, NULL))
+length(serialize(list(train, train), NULL))
+```
+
+Fair enough -- we've asked R to serialize `train` twice, and it's done
+precisely that. Let's try the same thing with **rws**, with compression
+turned _off_.
+
+<!-- The rws examples show the results from e360cf45. Keep those
+     measurements with the article as the file format evolves. -->
+
+```{r}
+#| eval: false
+library(rws)
+size <- function(x) length(rws_serialize(x, compress = FALSE))
+
+size(train)
+```
+
+```
+[1] 30947619
+```
+
+```{r}
+#| eval: false
+size(list(train, train))
+```
+
+```
+[1] 30947623
+```
+
+The second copy of `train` cost us all of 4 bytes!
+
+Now, I doubt very much that you spend a lot of time saving lists of
+identical data frames. But how often have you done something like this?
+
+```{r}
+#| message: false
+library(ggplot2)
+p <- ggplot(train, aes(dep_delay, arr_delay)) + geom_point()
+rlang::is_reference(p$data, train)
+```
+
+If I save my workspace, I'm saving `train`, and I'm saving `p`, which in turn
+contains `train`. And, in our example, we've done this twice. Both plots refer
+to the _same_ R object. **rws** writes it once, and arranges for the restored
+plots to refer to that same data frame when it's read back in.
+
+Things get a little more interesting when we consider `completed` and `train`.
+Those are two entirely separate R objects, and yet, having already saved
+`completed`, I suspect you could tell me how to reconstruct `train` in
+substantially fewer than 30 million bytes.
+
+This is where **rws** gets to shine. By the time a typical compression tool like
+**gzip** sees the data, what it has to work with is a stream of bytes. At the
+time **rws** sees the data, it still has the whole R workspace. We can go poking
+around in the other objects in that workspace to see if we already have the
+information we need.
+
+
+## What's a Compression Codec?
+
+A codec is just a pair of functions -- one which takes some data and
+writes it out in some (hopefully more compact) form, and another which
+reads it back in and gives you your original data.
+
+Here's a little 'completion' codec you can implement in your head. I've
+deleted the last column of the following data frame. Would
+you mind filling it in for me?
+
+```
+  dep_delay arr_delay gain
+1         2        11    ?
+2         4        20    ?
+3         2        33    ?
+```
+
+Presumably, you'd give me back `-9`, `-16` and `-31`. Let's check.
+
+```{r}
+head(completed$dep_delay - completed$arr_delay, 3)
+with(completed, identical(gain, dep_delay - arr_delay))
+```
+
+If you and I agree ahead of time that "subtract column j from column i" is one
+of the things we're allowed to do, all I need to give you is the operation and
+the two column indices. Now, instead of storing a whole column of data, we're
+storing the instructions that let us re-generate that column.
+
+It's worth noting that the rule doesn't need to be right 100% of the time. If
+I'd gone in afterwards and changed the first value to `42`, I could just tell you
+"oh, and the first one's 42". As long as the rule is right often enough, the rule
+and its exceptions together will still be a good deal smaller than the column
+itself. On its own, `gain` takes up 252,266 bytes. If we've already saved
+`dep_delay` and `arr_delay`, it takes 401. Throw in that `42`, and it takes 419.
+
+There's one slight complication here. _You've_ seen the call to `mutate()`.
+**rws** hasn't. It has to figure out that this relationship exists, check that
+it holds, and see whether describing it, together with any corrections, is
+actually cheaper than just writing out `gain`.
+
+So, what sorts of things are we willing to try? That depends on how long you're
+willing to wait.
+
+**rws** has [quite a few codecs](https://kevinushey.github.io/rws/articles/codecs.html)
+up its sleeve, including some for things like hexadecimal keys and timestamps
+stored as strings. We'll stick to the ones which matter most for our flights
+workspace.
+
+
+## Fast
+
+Let's start with `compress = "fast"`.
+
+How many bits do we need to represent the month in which a flight took
+place? Four will do quite nicely. How many bits do we need to represent
+the year?
+
+```{r}
+unique(flights$year)
+```
+
+Once we've written down `2013`, we can get away with zero bits per
+element. **rws** can subtract the smallest value in a block from each
+element, and use just enough bits to represent the largest difference.
+This is called [frame-of-reference coding](https://doi.org/10.1109/ICDE.1998.655800).
+In fact, the first 65,536 entries in `flights$year` take up 7 bytes,
+including the bookkeeping required to read them back in.
+
+Alternatively, we can take the first byte of each integer, put those
+bytes next to one another, then do the same thing with the second byte,
+and so on. For example, on my machine,
+
+```{r}
+x <- writeBin(1:4, raw())
+x
+as.raw(t(matrix(x, nrow = 4)))
+```
+
+We've accomplished absolutely nothing as far as the size of `x` is
+concerned. We have, however, made life quite a bit easier for
+[Yann Collet's Zstandard](https://www.rfc-editor.org/rfc/rfc8878.html),
+which now has a nice long run of zeroes to compress. You'll find the
+same trick in the [shuffle filter in HDF5](https://support.hdfgroup.org/documentation/hdf5/latest/group___d_c_p_l.html).
+
+With `"fast"` we get down to **65,152,195 bytes**, in 0.14 seconds. Where on
+earth are all those bytes going?
+
+```{r}
+dim(adjusted_fit$qr$qr)
+```
+
+```{r}
+#| eval: false
+length(rws_serialize(adjusted_fit$qr$qr, compress = "fast"))
+```
+
+```
+[1] 39797889
+```
+
+Oh.
+
+
+## Balanced
+
+`"balanced"` is the default compression mode in **rws**. Let's come
+back to the problem of saving `train`, given that we've already saved
+`completed`.
+
+One possibility is to save a vector of row indices into `completed`.
+And, having figured out which rows of `completed$dep_delay`
+gave us `train$dep_delay`, there's a reasonably good chance that the
+same set of indices will work for `arr_delay`, `carrier`, and so on.
+In fact, for an ordered subset, we can just record a 'yes' or a 'no'
+for each row, and re-use that information for all the matching columns.
+A similar idea is used by [OrpheusDB](https://www.vldb.org/pvldb/vol10/p1130-huang.pdf) to store
+multiple versions of a table.
+
+We can also look for columns which are functions of other columns, as
+in our `gain` example above. There's quite a bit of interesting work in
+the database community on [automatically discovering these relationships](https://arxiv.org/abs/2410.14066).
+
+What do we do about that 40MB matrix, though?
+
+If you've ever called `str()` on an `lm` object, you may have wondered
+what all that stuff in the `qr` component was for. In the process of
+fitting a linear model, R computes a [QR decomposition](https://stat.ethz.ch/R-manual/R-devel/library/base/html/qr.html)
+of the model matrix, and hangs on to the result. Let's take a look at
+a little piece of the matrix we started with.
+
+```{r}
+model.matrix(adjusted_fit)[1:4, 1:5]
+```
+
+And the corresponding piece of the matrix we ended up with.
+
+```{r}
+adjusted_fit$qr$qr[1:4, 1:5]
+```
+
+Which of these two matrices would you rather compress?
+
+As it turns out, we can work backwards from the second matrix to recover
+columns of the first. Better still, we already have most of the first
+matrix lying around in our workspace! E.g. to reconstruct the column
+indicating whether a particular flight was operated by American Airlines,
+we can use the `carrier` column in our model frame.
+
+The rather neat trick here is that we can save the inputs, together
+with a few of the intermediate results computed by R's `dqrdc2`
+Fortran routine, and [replay those computations](https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/tools/qr-replay.md)
+when the workspace is loaded. We can then use the QR decomposition and
+the response to do much the same thing for the effects and residuals,
+following LINPACK's [`dqrsl`](https://netlib.org/linpack/dqrsl.f).
+
+At this point, you might reasonably ask why we'd go to all that trouble
+to recover the residuals. Surely we could just do the following?
+
+```{r}
+y <- train$arr_delay
+f <- adjusted_fit$fitted.values
+r <- adjusted_fit$residuals
+
+all.equal(y - f, r)
+```
+
+Success!
+
+```{r}
+identical(y - f, r)
+sum(y - f != r)
+```
+
+Or perhaps not. Let's take a look at the first offending observation.
+
+```{r}
+i <- which(y - f != r)[1]
+sprintf("%.17f", c(y[i] - f[i], r[i]))
+```
+
+And, just for fun, what happens if we turn things around?
+
+```{r}
+identical(y - r, f)
+```
+
+R computed the residuals, and then subtracted those from the response
+to get the fitted values. Unfortunately, floating point arithmetic being
+what it is, we can't always undo that subtraction by performing another
+subtraction. (The exact number of discrepancies you'll see here depends
+on, amongst other things, the BLAS you're using.)
+
+I don't think I'd be terribly impressed with a serialization library
+which changed a third of the residuals in my model every time I saved
+and reloaded it. **rws** checks the result of the replay against the
+original, down to the last bit, and can store corrections or give up
+and save the data some other way.
+
+That check happens when the workspace is saved. **rws** runs the same
+computation it'll later use to load the data, using its own arithmetic
+rather than whichever BLAS you have installed, and compares the result
+with the original, element by element. If an element doesn't match, we
+write down which row it was in, and the 8 bytes that should have been
+there. If more than one in eight of the elements in a column are wrong,
+we give up and save that column directly. We also save a hash of the
+original, so that if the replay somehow produces a different answer when
+you load the workspace, you'll get an error, rather than a slightly
+different model.
+
+For this workspace, we never had to write down a correction. On my machine,
+the QR matrices, effects and residuals for both models were all replayed
+exactly. You might not be quite so lucky with a different BLAS. For example,
+OpenBLAS on x86-64 can round the last few rows differently from the rest,
+and those rows would need to be saved as corrections.
+
+How much does all this buy us? I tried turning off a few of the codecs,
+one at a time, and re-saving the workspace.
+
+| What's been turned off?                  |      Bytes |
+|:-----------------------------------------|-----------:|
+| Nothing                                  |  3,857,278 |
+| Sharing rows between data frames         | 13,451,172 |
+| Replay of the QR decomposition           | 16,176,870 |
+| Replay of the effects and residuals      |  9,396,302 |
+| Derivation of columns from other columns |  7,674,424 |
+
+Incidentally, with all of these codecs enabled, the workspace took
+about 0.22 seconds to save. I think that's a fairly good trade-off
+for the extra 80 milliseconds we spent relative to `"fast"`.
+
+
+## Compact
+
+What if we used the most aggressive of the three supported compression
+modes, and got rid of _everything_ other than the original flights
+data set?
+
+```{r}
+#| eval: false
+length(rws_serialize(flights, compress = "compact"))
+```
+
+```
+[1] 1513718
+```
+
+Well, that's somewhat discouraging.
+
+Have a look at the distances travelled by flights to Los Angeles.
+
+```{r}
+with(subset(flights, dest == "LAX"), table(origin, distance))
+```
+
+If I told you that we were flying to Los Angeles, you'd probably guess
+that we'd be flying 2,475 miles. If I also told you we were leaving
+from Newark, you'd presumably change your answer.
+
+How would you take advantage of this if you were writing a compressor?
+One possibility would be to build a big lookup table, mapping pairs of
+airports to distances. But then we'd have to save that table as well.
+
+There's a nice way of side-stepping this issue. As I'm writing out
+the distances, I'll keep track of how frequently I've seen each distance
+for a given pair of airports. As you're reading them in, _you can do
+exactly the same thing_. By the time we get to the second flight from
+JFK to LAX, we've both seen the first one.
+
+If we haven't seen a particular combination before, we can back off and
+ask a less specific question, e.g. how far have we flown to get to LAX
+from _any_ airport? This is the basic idea behind Cleary and Witten's
+[prediction by partial matching](https://doi.org/10.1109/TCOM.1984.1096090),
+with some refinements due to [Alistair Moffat](https://doi.org/10.1109/26.61469).
+We've taken a technique for predicting the next character in a piece
+of text, and used it to predict the next entry in a column of a data
+frame.
+
+We still have to communicate the actual answer. A _range coder_ lets
+us spend very few bits on the answers we both expect, at the expense
+of spending more bits on the occasional surprise.
+
+How on earth do you write out less than one bit? Well, suppose I give
+you a `0` if you got the next ten distances right, and a `1` followed
+by the ten actual distances otherwise. If you do a good enough job
+guessing, we've gotten awfully close to a tenth of a bit per distance.
+A range coder is quite a bit more clever about this. See the section on
+arithmetic coding in Matt Mahoney's
+[Data Compression Explained](https://mattmahoney.net/dc/dce.html)
+if you're curious as to how this actually works.
+
+Of course, this only works if you've already read in the columns you'd
+like to use to make your predictions. So there's some benefit to being
+a little more intelligent about the order in which we write out the
+columns as well. See e.g. Gao and Parameswaran's
+[Squish](https://arxiv.org/abs/1602.04256). We put the columns back in
+their original order when we read the data frame.
+
+For example, we can write the scheduled arrival time and arrival delay
+_before_ the actual arrival time. Turning off column reordering cost us
+106,349 bytes. Turning off column
+contexts altogether nearly doubled the size of the file, from
+**1,678,238 bytes** to 3,246,389 bytes.
+
+That file also includes the results of our two calls to `predict()` --
+**rws** was able to
+[reproduce both vectors exactly](https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/tools/prediction-replay.md)
+using the coefficients and the December data. Disabling just that
+optimization cost us another 155,937 bytes.
+
+
+## Experimental
+
+At this point, I think any reasonable person would have been quite
+happy with a 1.7MB file, and moved on to something else.
+
+Unfortunately, I'd already decided that the file should be less than 1MB.
+
+What if we allowed ourselves to cheat a little bit? Suppose we wrote a
+compressor specifically for the **nycflights13** data set. What would
+we do differently?
+
+```{r}
+aa1 <- subset(flights, carrier == "AA" & flight == 1)
+head(as.data.frame(aa1)[, c(
+  "day", "origin", "dest", "sched_dep_time", "dep_delay", "tailnum"
+)])
+```
+
+American Airlines flight 1 was scheduled to fly from JFK to LAX on
+364 days in 2013, at one of three times.
+
+```{r}
+table(aa1$sched_dep_time)
+```
+
+It seems a little silly to write out the same flight 364 times.
+Couldn't we just save a flight schedule, and then describe the various
+ways in which the airlines failed to adhere to that schedule?
+
+We actually tried this. We had a compressor which knew about airlines,
+routes, flight numbers, aircraft turnaround times, and so on. We
+compressed the flights data set, bundled up the code required to
+decompress it, included the R code used to perform the analysis, and
+re-ran that code on decompression. We even allowed ourselves to store
+any differences between the resulting workspace file and the original.
+
+The whole archive, including the source code for the decoder, came in
+at **976,251 bytes**. On the machine we ran this on, the reconstructed
+file was byte-for-byte identical to the original, uncompressed `.rws`
+file. We didn't need to store a single correction.
+
+I was quite pleased with this, although I had some reservations about
+the utility of an R package for saving the results of one particular
+analysis of flights departing New York City in 2013.
+
+So, how much of this could we figure out given just the objects in the
+workspace? A second prototype, which dispensed with both the airline-specific
+code and the analysis script, squeaked by at 997,623 bytes. We even ran
+this one with **nycflights13** unavailable, lest we be tempted to
+implement our decompressor as `function(...) nycflights13::flights`.
+
+These were both stand-alone experiments. The version you can play
+with in [this pull request](https://github.com/kevinushey/rws/pull/709)
+adds a new compression mode to **rws**, `compress = "experimental"`.
+
+My favourite bit of this is what the
+[table compressor](https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/src/rws-tablecodec-plan.h)
+came up with when given the `flights` data frame. It gets a collection
+of columns of numbers. It doesn't even get the column names. If we put
+the names back in, the grouping it decided on was
+
+```{r}
+#| eval: false
+group_by(flights, carrier, flight, origin, dest)
+```
+
+It also picked out a period of 7 days. We've more or less rediscovered
+the notion of a weekly flight schedule.
+
+How? In large part, brute force. Try grouping the rows in various
+ways, try compressing a sample of the data, and see how many bytes
+we end up with. Save the winning recipe in the file so that the
+poor soul loading the workspace doesn't have to do all this again.
+
+There's a fun little wrinkle here. Have a look at the 872nd flight in
+the data set.
+
+```{r}
+as.data.frame(flights)[872, c("sched_dep_time", "dep_delay", "dep_time")]
+```
+
+Apparently, 559 + 4 = 603. If you're writing a compressor for airline
+data, you know that 559 means 5:59 AM. If you're writing a compressor
+for arbitrary R data frames, every once in a while it's worth checking
+whether some of the integers you've been handed happen to be times
+of day. In this case we can convert the scheduled departure time to
+minutes past midnight, add the delay, and convert the result back again.
+
+There's another wrinkle. Having gone to all this trouble to put the
+flights into a more convenient order, we need to put them back in the
+order we found them. How hard can that be? Just sort by date and
+departure time, right?
+
+```{r}
+as.data.frame(flights)[5:6, c("month", "day", "carrier", "flight", "dep_time")]
+```
+
+Was it Delta or United that came first? We spent about 5,900 bytes
+answering that question for the various ties in this data set.
+
+Of course, figuring out when a flight was _supposed_ to depart only
+gets you so far. To predict how late it actually left, we might want
+to know e.g. which airport it was leaving from, the time of day, and
+how late the other planes leaving that airport were. We can make a
+number of different predictions, and combine them, giving more weight
+to the ones that have been doing a good job thus far. The reader,
+again, can play along at home.
+
+This technique is called _context mixing_. If you've ever gone down
+the rabbit hole of trying to compress a file as much as is humanly
+possible, you've probably bumped into Matt Mahoney's
+[PAQ](https://mattmahoney.net/dc/paq.html) family of compressors.
+**rws** also uses ideas from PAQ to predict the individual bits in
+e.g. the serialized R functions which come along for the ride when
+you save a **ggplot2** plot.
+
+We can even give the compressor a head start by showing it a few
+[example plots and model fits](https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/tools/train-plot-dictionary.R)
+made using synthetic data. Both the writer and the reader have access
+to these examples, as they're bundled with **rws**.
+
+Finally, remember the 'yes' or 'no' we were saving for each row
+of a data frame? Suppose we want to record which rows of `flights`
+made it into `completed`. How hard do you think it would be to predict
+that, given that we already know which observations in
+`arr_delay` and `dep_delay` were `NA`? We can
+[compress the row indices themselves](https://github.com/kevinushey/rws/blob/e360cf45880c1e711ff4a77f43f0797efc1fc287/src/rws-rows.c#L12-L25)
+using exactly that information.
+
+
+## So, Did We Make It?
+
+Let's start a clean R session in the **rws** source directory, with
+[the experimental version](https://github.com/kevinushey/rws/tree/e360cf45880c1e711ff4a77f43f0797efc1fc287)
+of the package installed. We'll use `local()` to avoid inadvertently
+saving the code for all of our other benchmarks as well.
+
+```{r}
+#| eval: false
+library(rws)
+local({
+  source("tools/workspaces.R", local = TRUE)
+  eval(workspaces$flights$code, globalenv())
+  path <- tempfile()
+  rws_save(path, compress = "experimental")
+  file.size(path)
+})
+```
+
+```
+[1] 984736
+```
+
+With **15,264 bytes** to spare!
+
+Of those 984,736 bytes, 963,355 went towards the table coder's output
+for `flights`. That leaves 21,381 bytes for everything else, including
+the strings referred to by the table, the two plots, both fitted models,
+and the remaining five data frames. I also tried loading the workspace in a fresh R
+session, and was able to reproduce both sets of predictions without
+ever loading the **nycflights13** namespace.
+
+Just to convince myself that all that mucking about with flight
+schedules was worth it, I tried turning off the table compressor
+(`Sys.setenv(RWS_TABLES = "0")`) and leaving everything else in
+experimental mode alone. The file grew to 1,526,755 bytes.
+
+Here's how long all of this took on my machine.
+
+| Method                                |       Bytes | Save (s) | Load (s) |
+|:--------------------------------------|------------:|---------:|---------:|
+| `save.image()`                        | 100,120,368 |   10.246 |    1.424 |
+| `rws_save(compress = "fast")`         |  65,152,195 |    0.142 |    0.119 |
+| `rws_save(compress = "balanced")`     |   3,857,278 |    0.219 |    0.049 |
+| `rws_save(compress = "compact")`      |   1,678,238 |    0.697 |    0.143 |
+| `rws_save(compress = "experimental")` |     984,736 |  290.255 |   29.338 |
+
+These are single runs of the same ten-object workspace, using R 4.6.1
+on an Apple silicon Mac, with **nycflights13** 1.0.2 and **ggplot2** 4.0.5.
+The [pull request](https://github.com/kevinushey/rws/pull/709) reports
+988,803 bytes in a separate run. I checked the restored data frames,
+model components, predictions and plot layers, and that the plots
+still shared their data with `train`.
+
+Please take the word "experimental" seriously here. There's no guarantee
+that a future version of **rws** will be able to read one of these files.
+And, if your workspace consists primarily of a single large matrix of
+random numbers, I'm afraid you're going to be sorely disappointed.
+
+
+## A Bit About AI
+
+This is where I confess my sins: this project was largely vibe-coded with
+Claude and ChatGPT. My role in the project has mostly been asking my AI agents
+"what if you tried this?", and "can you make it better?". I gave AI the goals
+and structure of the project, and it went to town. My workflow has primarily
+been a combination of Claude-prepared pull requests, with adversarial reviews
+using [roborev](https://www.roborev.io/) and ChatGPT.
+
+My opinion is that AI is uniquely well suited for authoring a compression tool:
+
+- The objective is clear: an object should be identical following a round-trip of serialization and deserialization.
+- AI is _exceptionally_ good at linking together disparate pieces of knowledge in novel ways.
+- The API is "obvious": methods for saving and loading, and some knobs for controlling compression levels.
+
+In other words, [**rws**](https://courses.washington.edu/ee567/handouts/shannon1948.pdf "Shannon (1948), A Mathematical Theory of Communication"){aria-label="rws, Shannon (1948)"}
+[is](https://cs.nyu.edu/home/people/in_memoriam/roweis/csc310-2006/extras/huffman_1952_minimum-redundancy-codes.pdf "Huffman (1952), A Method for the Construction of Minimum-Redundancy Codes"){aria-label="is, Huffman (1952)"},
+[more](https://web.stanford.edu/class/cme324/classics/householder.pdf "Householder (1958), Unitary Triangularization of a Nonsymmetric Matrix"){aria-label="more, Householder (1958)"}
+[or](https://sachingarg.com/compression/entropy_coding/range_coder.pdf "Martin (1979), Range Encoding: An Algorithm for Removing Redundancy from a Digitised Message"){aria-label="or, Martin (1979)"}
+[less](https://netlib.org/utk/people/JackDongarra/PAPERS/Set-of-Level-3-Basic-Linear-Algebra-Subprograms.pdf "Dongarra et al. (1990), A Set of Level 3 Basic Linear Algebra Subprograms"){aria-label="less, Dongarra et al. (1990)"},
+[a](https://cs.nyu.edu/home/people/in_memoriam/roweis/csc310-2006/extras/implementing_ppm.pdf "Moffat (1990), Implementing the PPM Data Compression Scheme"){aria-label="a, Moffat (1990)"}
+[katamari](https://blogs.asarkar.com/assets/docs/algorithms/Fenwick%20Tree%20-%20Fenwick.pdf "Fenwick (1994), A New Data Structure for Cumulative Frequency Tables"){aria-label="katamari, Fenwick (1994)"}
+[of](https://www.usenix.org/conference/fast-02/venti-new-approach-archival-data-storage "Quinlan and Dorward (2002), Venti: A New Approach to Archival Data Storage"){aria-label="of, Quinlan and Dorward (2002)"}
+[compression](https://arxiv.org/abs/cs/0203018 "Buchsbaum, Fowler and Giancarlo (2003), Improving Table Compression with Combinatorial Optimization"){aria-label="compression, Buchsbaum, Fowler and Giancarlo (2003)"}
+[research](https://mattmahoney.net/dc/cs200516.pdf "Mahoney (2005), Adaptive Weighing of Context Models for Lossless Data Compression"){aria-label="research, Mahoney (2005)"}
+[from](https://www.cs.umd.edu/~abadi/papers/abadisigmod06.pdf "Abadi, Madden and Ferreira (2006), Integrating Compression and Execution in Column-Oriented Database Systems"){aria-label="from, Abadi, Madden and Ferreira (2006)"}
+[all](https://computing.llnl.gov/projects/fpzip "Lindstrom and Isenburg (2006), Fast and Efficient Compression of Floating-Point Data"){aria-label="all, Lindstrom and Isenburg (2006)"}
+[over](https://www.vldb.org/conf/2006/p858-raman.pdf "Raman and Swart (2006), How to Wring a Table Dry: Entropy Compression of Relations and Querying of Compressed Relations"){aria-label="over, Raman and Swart (2006)"}
+[the](https://ir.cwi.nl/pub/15564 "Zukowski et al. (2006), Super-Scalar RAM-CPU Cache Compression"){aria-label="the, Zukowski et al. (2006)"}
+[world](https://www.cs.umd.edu/~abadi/papers/abadicidr07.pdf "Abadi (2007), Column-Stores for Wide and Sparse Data"){aria-label="world, Abadi (2007)"}.
+[If](https://userweb.cs.txstate.edu/~burtscher/papers/tc09.pdf "Burtscher and Ratanaworabhan (2009), FPC: A High-Speed Compressor for Double-Precision Floating-Point Data"){aria-label="If, Burtscher and Ratanaworabhan (2009)"}
+[there's](https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets-2/ "Melnik et al. (2010), Dremel: Interactive Analysis of Web-Scale Datasets"){aria-label="there's, Melnik et al. (2010)"}
+[anything](https://arxiv.org/abs/1311.2540 "Duda (2013), Asymmetric Numeral Systems: Entropy Coding Combining Speed of Huffman Coding with Compression Rate of Arithmetic Coding"){aria-label="anything, Duda (2013)"}
+[novel](https://arxiv.org/abs/1209.2137 "Lemire and Boytsov (2015), Decoding Billions of Integers per Second Through Vectorization"){aria-label="novel, Lemire and Boytsov (2015)"}
+[about](https://www.vldb.org/pvldb/vol8/p1816-teller.pdf "Pelkonen et al. (2015), Gorilla: A Fast, Scalable, In-Memory Time Series Database"){aria-label="about, Pelkonen et al. (2015)"}
+[**rws**](https://arxiv.org/abs/1602.04256 "Gao and Parameswaran (2016), Squish: Near-Optimal Compression for Archival of Relational Datasets"){aria-label="rws, Gao and Parameswaran (2016)"},
+[it's](https://www.vldb.org/pvldb/vol10/p1130-huang.pdf "Huang et al. (2017), OrpheusDB: Bolt-on Versioning for Relational Databases"){aria-label="it's, Huang et al. (2017)"}
+[the](https://www.vldb.org/pvldb/vol13/p925-jiang.pdf "Jiang et al. (2020), PIDS: Attribute Decomposition for Improved Compression and Query Performance in Columnar Storage"){aria-label="the, Jiang et al. (2020)"}
+[particular](https://www.usenix.org/conference/osdi21/presentation/rodrigues "Rodrigues, Luo and Yuan (2021), CLP: Efficient and Scalable Search on Compressed Text Logs"){aria-label="particular, Rodrigues, Luo and Yuan (2021)"}
+[mix](https://ir.cwi.nl/pub/33334 "Afroozeh et al. (2023), ALP: Adaptive Lossless Floating-Point Compression"){aria-label="mix, Afroozeh et al. (2023)"}
+[of](https://homepages.cwi.nl/~boncz/msc/2023-ThomasGlas.pdf "Glas (2023), Exploiting Column Correlations for Compression"){aria-label="of, Glas (2023)"}
+[things](https://www.cs.cit.tum.de/fileadmin/w00cfj/dis/papers/btrblocks.pdf "Kuschewski et al. (2023), BtrBlocks: Efficient Columnar Compression for Data Lakes"){aria-label="things, Kuschewski et al. (2023)"}
+[we've](https://arxiv.org/abs/2403.17229 "Liu et al. (2024), Corra: Correlation-Aware Column Compression"){aria-label="we've, Liu et al. (2024)"}
+[rolled](https://arxiv.org/abs/2410.14066 "Stoian et al. (2024), Lightweight Correlation-Aware Table Compression"){aria-label="rolled, Stoian et al. (2024)"}
+[up](https://arxiv.org/abs/2502.06112 "Loncaric, Jeppesen and Zinberg (2025), Pcodec: Better Compression for Numerical Sequences"){aria-label="up, Loncaric, Jeppesen and Zinberg (2025)"}.
+
+However, given that this is an AI-driven project, I think it's exceptionally important to give credit where credit is due. I did not do anything particularly special here. **rws** is very much standing on the shoulders of giants.
+
+One last question. How long does it take to just re-run the analysis in a fresh R session?
+
+```{r}
+#| eval: false
+# from the root of the rws repository
+local({
+  source("tools/workspaces.R", local = TRUE)
+  system.time(eval(workspaces$flights$code, globalenv()))
+})
+```
+
+```
+   user  system elapsed
+  1.171   0.047   1.219
+```
+
+I think I'll save the script.
