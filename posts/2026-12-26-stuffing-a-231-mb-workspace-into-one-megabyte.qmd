@@ -12,11 +12,8 @@ This blog post, then, is about how we managed to get the time required to
 save a particular R workspace up from about a fifth of a second to almost
 5 minutes.
 
-I've had quite a bit of help from AI coding agents in the development
-of **rws**. One of the things that surprised me was just how much work
-on, say, compressing a piece of English text could be repurposed to
-help compress the results of a statistical analysis in R. More on that
-in a bit.
+I can't take all the credit for the slowdown, of course. I've had
+quite a bit of help from AI coding agents.
 
 ## The Workspace
 
