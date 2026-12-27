@@ -296,7 +296,7 @@
 </script>
 <div id="quarto-search-results"></div>
 <header id="quarto-header" class="headroom fixed-top">
-<nav class="navbar navbar-expand-lg" aria-label="Site">
+<nav class="navbar navbar-expand-sm" aria-label="Site">
   <div class="navbar-container container-fluid">
     <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">Notes on Programming</span></a></div>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -432,7 +432,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;head&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x76c66ac078&gt;
+&lt;bytecode: 0x7cf82e55e8&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -456,7 +456,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;tail&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x76c66ea0b0&gt;
+&lt;bytecode: 0x7cf8321620&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 </div>
@@ -505,9 +505,9 @@ a little bit of <code>Rcpp</code>:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq     mean   median       uq      max neval
-    R 472.812 526.3375 664.3402 547.0835 627.7305 2333.433   100
-  cpp  46.002  50.4095 125.0832  55.3090  60.8235  852.144   100</code></pre>
+ expr     min       lq     mean   median       uq       max neval
+    R 537.305 558.9735 945.5502 587.5915 704.5645 22436.553   100
+  cpp  49.897  56.4570 139.7575  60.9260  68.3060  1062.966   100</code></pre>
 </div>
 </div>
 <p>This (somewhat overly simplified) implementation has
@@ -574,10 +574,10 @@ also call</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq      mean   median       uq       max neval
-    R 476.420 510.5730 791.78667 525.6200 547.6165 20681.917   100
-  Cpp  43.665  48.9745  80.94876  50.8400  55.0015   657.763   100
-  len 228.288 252.8675 341.41233 282.3055 378.0610   782.485   100</code></pre>
+ expr     min      lq     mean   median      uq      max neval
+    R 500.610 558.215 658.6121 594.4180 628.612 1858.448   100
+  Cpp  48.298  52.439 116.9701  59.0605  65.026  812.661   100
+  len 245.672 259.981 366.3342 303.6665 384.621 1218.274   100</code></pre>
 </div>
 </div>
 <p>Look at that – basically on par with our <code>head_cpp</code>
