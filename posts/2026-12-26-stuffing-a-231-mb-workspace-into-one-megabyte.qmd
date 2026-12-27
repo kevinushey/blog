@@ -13,7 +13,7 @@ save a particular R workspace up from about a fifth of a second to almost
 5 minutes.
 
 I can't take all the credit for the slowdown, of course. I've had
-quite a bit of help from AI coding agents.
+quite a bit of help from Claude and ChatGPT.
 
 ## The Workspace
 
