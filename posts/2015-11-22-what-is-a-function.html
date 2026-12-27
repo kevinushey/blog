@@ -554,7 +554,7 @@ this:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>$first.eval
-&lt;environment: 0x773e8d4cf0&gt;
+&lt;environment: 0x7cc9fadee0&gt;
 
 $first.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -563,7 +563,7 @@ $first.formals
 [1] &quot;a&quot; &quot;b&quot; &quot;c&quot;
 
 $second.eval
-&lt;environment: 0x773e8d6d98&gt;
+&lt;environment: 0x7cc9fac078&gt;
 
 $second.parent
 &lt;environment: R_GlobalEnv&gt;
@@ -657,7 +657,7 @@ argument names to default values (if they exist).</p>
 <div class="cell-output cell-output-stdout">
 <pre><code>function (n, mean = 0, sd = 1) 
 .Call(C_rnorm, n, mean, sd)
-&lt;bytecode: 0x773f4440e8&gt;
+&lt;bytecode: 0x7cc6d48548&gt;
 &lt;environment: namespace:stats&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -701,7 +701,7 @@ symbol directly throws an error:</p>
 <button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>@105444f90 01 SYMSXP g1c0 [MARK,REF(65535)] [missing argument]</code></pre>
+<pre><code>@106144ff0 01 SYMSXP g1c0 [MARK,REF(11597)] [missing argument]</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
 <div class="sourceCode cell-code code-with-copy"><pre class="sourceCode r"><code class="sourceCode r">
@@ -954,7 +954,7 @@ call it <code>evalf()</code>, for ‘evaluate function’.</p>
 <button title="Copy to Clipboard" class="code-copy-button" aria-label="Copy code"><i class="bi"></i></button>
 </div>
 <div class="cell-output cell-output-stdout">
-<pre><code>[1]  0.4264618 -0.5952754</code></pre>
+<pre><code>[1] -0.25803344 -0.01139475</code></pre>
 </div>
 </div>
 <p><em>Voila!</em></p>

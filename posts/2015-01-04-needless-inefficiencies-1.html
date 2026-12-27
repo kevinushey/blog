@@ -432,7 +432,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;head&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x76b874d0a8&gt;
+&lt;bytecode: 0x76c66ac078&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 <div class="code-copy-outer-scaffold">
@@ -456,7 +456,7 @@ bashing <code>head</code> and <code>tail</code>.</p>
     else stop(gettextf(&quot;no method found for %s(., n=%s) and class %s&quot;, 
         &quot;tail&quot;, deparse(n), sQuote(class(x))), domain = NA)
 }
-&lt;bytecode: 0x76bbee30e0&gt;
+&lt;bytecode: 0x76c66ea0b0&gt;
 &lt;environment: namespace:utils&gt;</code></pre>
 </div>
 </div>
@@ -505,9 +505,9 @@ a little bit of <code>Rcpp</code>:</p>
 </div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
- expr     min       lq     mean  median       uq      max neval
-    R 496.141 540.8310 736.4203 561.987 721.6410 2561.270   100
-  cpp  49.569  53.9765 155.6942  59.409  72.8775 1017.087   100</code></pre>
+ expr     min       lq     mean   median       uq      max neval
+    R 472.812 526.3375 664.3402 547.0835 627.7305 2333.433   100
+  cpp  46.002  50.4095 125.0832  55.3090  60.8235  852.144   100</code></pre>
 </div>
 </div>
 <p>This (somewhat overly simplified) implementation has
@@ -575,9 +575,9 @@ also call</p>
 <div class="cell-output cell-output-stdout">
 <pre><code>Unit: microseconds
  expr     min       lq      mean   median       uq       max neval
-    R 506.391 530.9910 1004.5103 543.8035 556.8415 21809.950   100
-  Cpp  46.822  50.7375  112.7533  54.1610  58.6710   876.990   100
-  len 245.836 259.7145  323.5396 269.0830 278.2875   965.509   100</code></pre>
+    R 476.420 510.5730 791.78667 525.6200 547.6165 20681.917   100
+  Cpp  43.665  48.9745  80.94876  50.8400  55.0015   657.763   100
+  len 228.288 252.8675 341.41233 282.3055 378.0610   782.485   100</code></pre>
 </div>
 </div>
 <p>Look at that – basically on par with our <code>head_cpp</code>
