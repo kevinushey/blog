@@ -41,7 +41,7 @@
 <li>The most useful software is built by domain experts.</li>
 </ul>
 <p>A successful software project aims at an ever-moving target: as we learn, and adapt, and build, the things we need also change; and so, software is never done. This part of the problem has not yet been solved by AI: humans still need to decide what is worth doing, and how humans want to do it. As an engineer on the RStudio IDE team, I can’t tell AI to “finish building RStudio”. AI doesn’t know what RStudio should do, or what its users want to do, or what users expect it to be able to do. That still requires us to ask ourselves, and our users, how they want to use our tools to accomplish their goals.</p>
-<p>It also helps when the person building the tool is one of its users. Many of the tools we rely on for data analysis and technical writing were started by people who weren’t software engineers by trade:</p>
+<p>It also helps when the person building the tool is one of its users.<span id="fnref2"><sup>2</sup></span> Many of the tools we rely on for data analysis and technical writing were started by people who weren’t software engineers by trade:</p>
 <ul>
 <li><a href="https://www.r-project.org/contributors.html">R</a> was written by Ross Ihaka and Robert Gentleman, of the statistics department at the University of Auckland.</li>
 <li>The <a href="https://hadley.github.io/25-tidyverse-history/">tidyverse</a> was started by Hadley Wickham, a statistician. It has its roots in his PhD, where he helped students from other departments analyze their data, and found that the real struggle was getting that data into shape in the first place.</li>
@@ -49,7 +49,6 @@
 <li><a href="https://cdss.berkeley.edu/news/project-jupyter-celebrates-20-years-fernando-perez-reflects-how-it-started-open-sciences">Jupyter</a> grew out of IPython, which Fernando Pérez started in 2001 as a physics graduate student, because he wanted a better way to explore the data for his thesis.</li>
 <li><a href="https://pandas.pydata.org/about/">pandas</a> was started by Wes McKinney in 2008, while he was working at AQR, a quantitative investment firm.</li>
 </ul>
-<p>(Both MacFarlane and Pérez describe their projects as a form of procrastination.)</p>
 <p>They all knew, from their own work, what the tool needed to do. But they also had to be willing and able to write the software themselves, and I suspect most domain experts with a good idea for a tool never got that far. That’s the part that AI changes.</p>
 <p>I write this as I reflect on <a href="https://www.highcaffeinecontent.com/blog/20261224-End-Of-An-Era">End Of An Era</a>, which states rather plainly and openly:</p>
 <blockquote>
@@ -57,7 +56,6 @@
 </blockquote>
 <p>Despite the overlap, RStudio is not a traditional IDE – it’s a tool for interactive data analysis with R. But it’s clear that we’ll need to ask ourselves how RStudio can continue to be a useful tool, both for learning and for data analysis, in the age of AI.</p>
 <p>I don’t have the answers. But the reason why we build RStudio hasn’t changed: we want to empower researchers and practitioners to use their expertise and data to solve research questions that matter.</p>
-<p>I used to be one of those people: I studied statistics, and briefly worked as a data analyst in Raphael Gottardo’s lab, before becoming a software engineer.</p>
 <p>For a more recent example, take <a href="https://r-consortium.org/posts/from-birdnet-detections-to-ecological-insight-sunny-tseng-on-birdnettools-2-0/">Sunny Tseng</a>, who studied bird sounds for her PhD, and built <strong>birdnetTools</strong>, an R package that turns automated detections of bird calls into data that’s ready for ecological analysis. She had to do that wrangling from scratch in her own research; with the package, other researchers don’t have to. That’s the kind of work I hope AI puts within reach of many more people, and we will continue to do our best to make RStudio the best place for it to happen.</p>
 </section>
 <div class="default" id="quarto-appendix">
@@ -66,6 +64,10 @@
 <ol type="1">
 <li><div id="fn1">
 <p>This isn’t always true – there are still scenarios where we have to redirect our agents, because they start optimizing for the wrong problem, or building the wrong abstractions – but it seems this is becoming more and more rare over time.↩︎</p>
+</div>
+</li>
+<li><div id="fn2">
+<p>Fun fact: I was a data analyst using R and RStudio in a past life, before I joined RStudio to begin work on the IDE. My first task was fixing an issue I found uniquely annoying: the fact that autocompletion didn’t work on separate lines. This later expanded into remedying my inability to remember if that variable name was capitalized or not, or separated by <code>.</code> or <code>_</code>. I’m still proud of how well RStudio’s fuzzy autocomplete works.↩︎</p>
 </div>
 </li>
 </ol>
