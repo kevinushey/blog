@@ -37,6 +37,7 @@ It also helps when the person building the tool is one of its users. Many of the
 - [R](https://www.r-project.org/contributors.html) was written by Ross Ihaka and Robert Gentleman, of the statistics department at the University of Auckland.
 - [pandoc](https://pandoc.org/twenty-years-of-pandoc.html) was written by John MacFarlane, a [philosophy professor](https://www.johnmacfarlane.net/) at UC Berkeley. He started it to learn Haskell, and then grew it to suit his own academic work, like converting his lecture notes.
 - [Jupyter](https://cdss.berkeley.edu/news/project-jupyter-celebrates-20-years-fernando-perez-reflects-how-it-started-open-sciences) grew out of IPython, which Fernando Pérez started in 2001 as a physics graduate student, because he wanted a better way to explore the data for his thesis.
+- The [tidyverse](https://hadley.github.io/25-tidyverse-history/) was started by Hadley Wickham, a statistician. It has its roots in his PhD, where he helped students from other departments analyze their data, and found that the real struggle was getting that data into shape in the first place.
 - [pandas](https://pandas.pydata.org/about/) was started by Wes McKinney in 2008, while he was working at AQR, a quantitative investment firm.
 
 (Both MacFarlane and Pérez describe their projects as a form of procrastination.)
