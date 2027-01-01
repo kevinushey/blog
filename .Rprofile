@@ -20,6 +20,10 @@ create_post <- new_post <- post <- function(title, tags = "r") {
     "---"
   )
 
-  writeLines(yaml, file)
+  # Use a binary connection, so that we write Unix line endings on Windows
+  con <- base::file(file, open = "wb")
+  writeLines(yaml, con)
+  close(con)
+
   file.edit(file)
 }

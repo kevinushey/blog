@@ -1,0 +1,3 @@
+# Check text files out with Unix line endings on every platform: q2 misreads
+# chunk options in files with Windows line endings.
+* text=auto eol=lf
