@@ -41,6 +41,15 @@
 <li>The most useful software is built by domain experts.</li>
 </ul>
 <p>A successful software project aims at an ever-moving target: as we learn, and adapt, and build, the things we need also change; and so, software is never done. This part of the problem has not yet been solved by AI: humans still need to decide what is worth doing, and how humans want to do it. As an engineer on the RStudio IDE team, I can’t tell AI to “finish building RStudio”. AI doesn’t know what RStudio should do, or what its users want to do, or what users expect it to be able to do. That still requires us to ask ourselves, and our users, how they want to use our tools to accomplish their goals.</p>
+<p>It also helps when the person building the tool is one of its users. Many of the tools we rely on for data analysis and technical writing were started by people who weren’t software engineers by trade:</p>
+<ul>
+<li><a href="https://www.r-project.org/contributors.html">R</a> was written by Ross Ihaka and Robert Gentleman, of the statistics department at the University of Auckland.</li>
+<li><a href="https://pandoc.org/twenty-years-of-pandoc.html">pandoc</a> was written by John MacFarlane, a <a href="https://www.johnmacfarlane.net/">philosophy professor</a> at UC Berkeley. He started it to learn Haskell, and then grew it to suit his own academic work, like converting his lecture notes.</li>
+<li><a href="https://cdss.berkeley.edu/news/project-jupyter-celebrates-20-years-fernando-perez-reflects-how-it-started-open-sciences">Jupyter</a> grew out of IPython, which Fernando Pérez started in 2001 as a physics graduate student, because he wanted a better way to explore the data for his thesis.</li>
+<li><a href="https://pandas.pydata.org/about/">pandas</a> was started by Wes McKinney in 2008, while he was working at AQR, a quantitative investment firm.</li>
+</ul>
+<p>(Both MacFarlane and Pérez describe their projects as a form of procrastination.)</p>
+<p>They all knew, from their own work, what the tool needed to do. But they also had to be willing and able to write the software themselves, and I suspect most domain experts with a good idea for a tool never got that far. That’s the part that AI changes.</p>
 <p>I write this as I reflect on <a href="https://www.highcaffeinecontent.com/blog/20261224-End-Of-An-Era">End Of An Era</a>, which states rather plainly and openly:</p>
 <blockquote>
 <p>Traditional IDEs, where you type code and compile programs, are over.</p>

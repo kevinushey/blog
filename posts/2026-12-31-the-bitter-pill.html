@@ -8,23 +8,23 @@
 <meta name="dcterms.date" content="2026-12-31">
 <link rel="canonical" href="https://kevinushey.github.io/blog/posts/2026-12-31-the-bitter-pill.html">
 <title>The bitter pill – Notes on Programming</title>
-<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
-<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-dark-5f9a4537727387fd.css?v=5f9a4537727387fd" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=353808e1c974cd65">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-71f3e0088b90ac7d.css?v=71f3e0088b90ac7d" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-dark-defd6e692c4eaa3d.css?v=defd6e692c4eaa3d" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-71f3e0088b90ac7d.css?v=71f3e0088b90ac7d" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <link rel="stylesheet" href="../styles.css">
 <meta name="quarto:offset" content="../">
 <script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
-<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
-<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
-<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
-<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
-<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
-<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
-<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
-<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
-<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
-<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<script src="../site_libs/anchor/anchor.min.js?v=0ac8c1620a8dbe13"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=675e4a6c5aec1cfc"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=21708db6d7f8e203"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=4a6a5e9a8c0359f5"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=4d601a15f5c5dd52"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=49438d8936cc26d2"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=4425d8dc4933ec9e"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=7e9515edafba03fa"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=1a9e6463a431f324"></script>
+<script src="../site_libs/quarto/tabsets.js?v=5c49b352442a0518"></script>
 <link rel="icon" href="../favicon.ico" type="image/x-icon">
 </head>
 <body class="fullcontent nav-fixed quarto-light">
@@ -365,6 +365,15 @@
 <li>The most useful software is built by domain experts.</li>
 </ul>
 <p>A successful software project aims at an ever-moving target: as we learn, and adapt, and build, the things we need also change; and so, software is never done. This part of the problem has not yet been solved by AI: humans still need to decide what is worth doing, and how humans want to do it. As an engineer on the RStudio IDE team, I can’t tell AI to “finish building RStudio”. AI doesn’t know what RStudio should do, or what its users want to do, or what users expect it to be able to do. That still requires us to ask ourselves, and our users, how they want to use our tools to accomplish their goals.</p>
+<p>It also helps when the person building the tool is one of its users. Many of the tools we rely on for data analysis and technical writing were started by people who weren’t software engineers by trade:</p>
+<ul>
+<li><a href="https://www.r-project.org/contributors.html">R</a> was written by Ross Ihaka and Robert Gentleman, of the statistics department at the University of Auckland.</li>
+<li><a href="https://pandoc.org/twenty-years-of-pandoc.html">pandoc</a> was written by John MacFarlane, a <a href="https://www.johnmacfarlane.net/">philosophy professor</a> at UC Berkeley. He started it to learn Haskell, and then grew it to suit his own academic work, like converting his lecture notes.</li>
+<li><a href="https://cdss.berkeley.edu/news/project-jupyter-celebrates-20-years-fernando-perez-reflects-how-it-started-open-sciences">Jupyter</a> grew out of IPython, which Fernando Pérez started in 2001 as a physics graduate student, because he wanted a better way to explore the data for his thesis.</li>
+<li><a href="https://pandas.pydata.org/about/">pandas</a> was started by Wes McKinney in 2008, while he was working at AQR, a quantitative investment firm.</li>
+</ul>
+<p>(Both MacFarlane and Pérez describe their projects as a form of procrastination.)</p>
+<p>They all knew, from their own work, what the tool needed to do. But they also had to be willing and able to write the software themselves, and I suspect most domain experts with a good idea for a tool never got that far. That’s the part that AI changes.</p>
 <p>I write this as I reflect on <a href="https://www.highcaffeinecontent.com/blog/20261224-End-Of-An-Era">End Of An Era</a>, which states rather plainly and openly:</p>
 <blockquote>
 <p>Traditional IDEs, where you type code and compile programs, are over.</p>
