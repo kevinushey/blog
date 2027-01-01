@@ -49,4 +49,6 @@ I write this as I reflect on [End Of An Era](https://www.highcaffeinecontent.com
 
 Despite the overlap, RStudio is not a traditional IDE -- it's a tool for interactive data analysis with R. But it's clear that we'll need to ask ourselves how RStudio can continue to be a useful tool, both for learning and for data analysis, in the age of AI.
 
-I don't have the answers. But the reason why we build RStudio hasn't changed: we want to empower researchers and practitioners to use their expertise and data to solve research questions that matter, and we will continue to do our best to make RStudio the best place for this to happen.
+I don't have the answers. But the reason why we build RStudio hasn't changed: we want to empower researchers and practitioners to use their expertise and data to solve research questions that matter.
+
+Take [Sunny Tseng](https://r-consortium.org/posts/from-birdnet-detections-to-ecological-insight-sunny-tseng-on-birdnettools-2-0/), who studied bird sounds for her PhD, and built **birdnetTools**, an R package that turns automated detections of bird calls into data that's ready for ecological analysis. She had to do that wrangling from scratch in her own research; with the package, other researchers don't have to. That's the kind of work I hope AI puts within reach of many more people, and we will continue to do our best to make RStudio the best place for it to happen.
