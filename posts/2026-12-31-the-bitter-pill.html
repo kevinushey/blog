@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="generator" content="quarto-rust-2.0.56">
+<meta name="dcterms.date" content="2026-12-31">
+<link rel="canonical" href="https://kevinushey.github.io/blog/posts/2026-12-31-the-bitter-pill.html">
+<title>The bitter pill – Notes on Programming</title>
+<link rel="stylesheet" href="../site_libs/bootstrap/bootstrap-icons.css?v=01253947f506e030">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-dark-5f9a4537727387fd.css?v=5f9a4537727387fd" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link rel="stylesheet" href="../site_libs/quarto/quarto-theme-f9027dfc84f6db5b.css?v=f9027dfc84f6db5b" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link rel="stylesheet" href="../styles.css">
+<meta name="quarto:offset" content="../">
+<script id="quarto-search-options" type="application/json">{"bundle":"site_libs/quarto-search/pagefind/","collapse-after":3,"copy-button":false,"federate":[],"keyboard-shortcut":["f","/","s"],"language":{"search-clear-button-title":"Clear","search-copy-link-title":"Copy link to search","search-detached-cancel-button-title":"Cancel","search-hide-matches-text":"Hide additional matches","search-label":"Search","search-matching-documents-text":"matching documents","search-more-match-text":"more match in this document","search-more-matches-text":"more matches in this document","search-no-results-text":"No results","search-submit-button-title":"Submit","search-text-placeholder":""},"limit":50,"location":"navbar","panel-placement":"end","show-item-context":false,"type":"overlay"}</script>
+<script src="../site_libs/anchor/anchor.min.js?v=69098e105d990f83"></script>
+<script src="../site_libs/quarto/bootstrap.bundle.min.js?v=d2ea6c1e0cabca20"></script>
+<script src="../site_libs/quarto/clipboard.min.js?v=e17a1d816e13c082"></script>
+<script src="../site_libs/quarto/code-annotations.js?v=fe918768643ef275"></script>
+<script src="../site_libs/quarto/code-copy-init.js?v=1108a52be8f376d5"></script>
+<script src="../site_libs/quarto-nav/headroom.min.js?v=5b80cc4165a661a3"></script>
+<script src="../site_libs/quarto-nav/quarto-nav.js?v=58fb56925ca34fed"></script>
+<script src="../site_libs/quarto-search/autocomplete.umd.js?v=cd9db3b7d812139a"></script>
+<script src="../site_libs/quarto-search/quarto-search.js?v=ac58df93c3ee30b3"></script>
+<script src="../site_libs/quarto/tabsets.js?v=8254f92d98558155"></script>
+<link rel="icon" href="../favicon.ico" type="image/x-icon">
+</head>
+<body class="fullcontent nav-fixed quarto-light">
+<a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a>
+<script id="quarto-color-mode" data-author-prefers-dark="false" data-respect-user-color-scheme="true" data-toggle-label="Toggle dark mode">// Quarto color-mode runtime (light/dark theme toggle).
+//
+// Ported from Quarto 1's quarto-html-before-body.ejs (de-EJS'd:
+// configuration arrives via data attributes on this script's own tag
+// instead of template interpolation). Injected INLINE as the first
+// child of <body> so it runs synchronously before first paint — the
+// initial variant selection must happen before any content renders
+// (FOUC avoidance is the hard constraint; see
+// claude-notes/plans/2026-08-14-light-dark-theme-epic.md D5).
+//
+// Mechanism: all theme stylesheets are emitted rel="stylesheet" in
+// FOUC-safe order (light, dark, and for author-default-light a
+// trailing light copy). This script flips link.rel between
+// "stylesheet" and "disabled-stylesheet" and keeps body.quarto-light /
+// body.quarto-dark plus the root color-scheme in sync with the active
+// sheet's data-mode. "alternate" refers to the .quarto-color-alternate
+// (dark) sheets; the persisted sentinel value "alternate"/"default" in
+// localStorage["quarto-color-scheme"] matches Quarto 1's key and
+// values, so preferences carry over between Q1 and Q2 sites on the
+// same origin.
+//
+// Deliberate divergences from Q1 (documented in the plan):
+// - No Safari scrollbar-recolor hack: the compiled CSS declares
+//   :root{color-scheme:...} per variant (D1a), which is the standard
+//   fix the hack approximated.
+// - No giscus handling (Q2 has no comments support yet).
+// - The floating top-right fallback toggle (Q1's after-body script)
+//   is folded into this file's DOMContentLoaded handler.
+(function () {
+  const script = document.currentScript;
+  const authorPrefersDark = script.dataset.authorPrefersDark === "true";
+  const respectUserColorScheme =
+    script.dataset.respectUserColorScheme === "true";
+  // Localized `toggle-dark-mode` term, naming the floating fallback
+  // toggle (bd-kwgtllvn). Absent on hand-built pages → English.
+  const toggleLabel = script.dataset.toggleLabel || "Toggle dark mode";
+
+  const isFileUrl = () => window.location.protocol === "file:";
+
+  const toggleBodyColorMode = (bsSheetEl) => {
+    const mode = bsSheetEl.getAttribute("data-mode");
+    const bodyEl = window.document.querySelector("body");
+    if (mode === "dark") {
+      bodyEl.classList.add("quarto-dark");
+      bodyEl.classList.remove("quarto-light");
+    } else {
+      bodyEl.classList.add("quarto-light");
+      bodyEl.classList.remove("quarto-dark");
+    }
+    // Belt-and-braces for UA-drawn chrome: the enabled stylesheet
+    // declares the same value, but setting it on the root applies it
+    // even in the instant before that sheet's rules take effect.
+    document.documentElement.style.colorScheme =
+      mode === "dark" ? "dark" : "light";
+  };
+
+  const toggleBodyColorPrimary = () => {
+    const bsSheetEl = window.document.querySelector(
+      "link#quarto-bootstrap:not([rel=disabled-stylesheet])"
+    );
+    if (bsSheetEl) {
+      toggleBodyColorMode(bsSheetEl);
+    }
+  };
+
+  const disableStylesheet = (stylesheets) => {
+    for (let i = 0; i < stylesheets.length; i++) {
+      stylesheets[i].rel = "disabled-stylesheet";
+    }
+  };
+
+  const enableStylesheet = (stylesheets) => {
+    for (let i = 0; i < stylesheets.length; i++) {
+      // Guard against re-setting rel to its current value — some
+      // browsers re-fetch/re-apply on assignment, causing a flash.
+      if (stylesheets[i].rel !== "stylesheet") {
+        stylesheets[i].rel = "stylesheet";
+      }
+    }
+  };
+
+  // Suppress CSS transitions on elements that would otherwise animate
+  // during the swap (margin-sidebar links animate color).
+  const manageTransitions = (selector, allowTransitions) => {
+    const els = window.document.querySelectorAll(selector);
+    for (let i = 0; i < els.length; i++) {
+      els[i].style.transition = allowTransitions ? null : "none";
+    }
+  };
+
+  const setColorSchemeToggle = (alternate) => {
+    const toggles = window.document.querySelectorAll(
+      ".quarto-color-scheme-toggle"
+    );
+    for (let i = 0; i < toggles.length; i++) {
+      // Every toggle is a `role="switch"` (Q1 #14739, bd-kwgtllvn): its
+      // checked state is the dark (alternate) mode, so assistive tech
+      // announces the state, which the `.alternate` icon swap alone
+      // never reached.
+      toggles[i].setAttribute("aria-checked", alternate ? "true" : "false");
+      if (alternate) {
+        toggles[i].classList.add("alternate");
+      } else {
+        toggles[i].classList.remove("alternate");
+      }
+    }
+  };
+
+  const toggleColorMode = (alternate) => {
+    // The trailing default copies (.quarto-color-scheme-extra) are
+    // deliberately NOT matched by either selector: once this runtime
+    // owns the swap they stay disabled.
+    const primaryStylesheets = document.querySelectorAll(
+      "link.quarto-color-scheme:not(.quarto-color-alternate)"
+    );
+    const alternateStylesheets = document.querySelectorAll(
+      "link.quarto-color-scheme.quarto-color-alternate"
+    );
+    manageTransitions("#quarto-margin-sidebar .nav-link", false);
+    if (alternate) {
+      // Note: dark is layered on top of light — the primary sheets are
+      // not disabled, the dark CSS only needs to override.
+      enableStylesheet(alternateStylesheets);
+      for (const sheetNode of alternateStylesheets) {
+        if (sheetNode.id === "quarto-bootstrap") {
+          toggleBodyColorMode(sheetNode);
+        }
+      }
+    } else {
+      disableStylesheet(alternateStylesheets);
+      enableStylesheet(primaryStylesheets);
+      toggleBodyColorPrimary();
+    }
+    manageTransitions("#quarto-margin-sidebar .nav-link", true);
+    setColorSchemeToggle(alternate);
+  };
+
+  // file:// URLs have no reliable localStorage — fall back to a
+  // page-lifetime variable (Q1 behavior).
+  let localAlternateSentinel;
+
+  const setStyleSentinel = (alternate) => {
+    const value = alternate ? "alternate" : "default";
+    if (!isFileUrl()) {
+      window.localStorage.setItem("quarto-color-scheme", value);
+    } else {
+      localAlternateSentinel = value;
+    }
+  };
+
+  const getColorSchemeSentinel = () => {
+    if (!isFileUrl()) {
+      const storageValue = window.localStorage.getItem("quarto-color-scheme");
+      return storageValue != null ? storageValue : localAlternateSentinel;
+    }
+    return localAlternateSentinel;
+  };
+
+  const hasAlternateSentinel = () => getColorSchemeSentinel() === "alternate";
+
+  // The effective initial darkness: the author's choice, overridden by
+  // the OS preference when respect-user-color-scheme is on.
+  let darkModeDefault = authorPrefersDark;
+  let queryPrefersDark = null;
+  if (respectUserColorScheme && window.matchMedia) {
+    queryPrefersDark = window.matchMedia("(prefers-color-scheme: dark)");
+    darkModeDefault = queryPrefersDark.matches;
+  }
+
+  // Author default light → the trailing default copies exist purely
+  // for pre-JS paint; hand control to the swapper.
+  if (!authorPrefersDark) {
+    disableStylesheet(
+      document.querySelectorAll("link.quarto-color-scheme-extra")
+    );
+  }
+
+  // "alternate" means the dark (.quarto-color-alternate) sheets are
+  // active. No stored preference → start from the effective default.
+  localAlternateSentinel = darkModeDefault ? "alternate" : "default";
+
+  window.quartoToggleColorScheme = () => {
+    const toAlternate = !hasAlternateSentinel();
+    toggleColorMode(toAlternate);
+    setStyleSentinel(toAlternate);
+    // Nudge anything that re-layouts on theme change (plots, OJS).
+    window.dispatchEvent(new Event("resize"));
+  };
+
+  if (queryPrefersDark) {
+    queryPrefersDark.addEventListener("change", (e) => {
+      // An explicit user choice (persisted sentinel) always wins over
+      // the OS preference.
+      if (
+        !isFileUrl() &&
+        window.localStorage.getItem("quarto-color-scheme") !== null
+      ) {
+        return;
+      }
+      toggleColorMode(e.matches);
+      localAlternateSentinel = e.matches ? "alternate" : "default";
+    });
+  }
+
+  // Apply the initial state synchronously, before first paint.
+  toggleColorMode(hasAlternateSentinel());
+
+  // Documents without a navbar/sidebar toggle get a floating one
+  // (Q1's after-body fallback, as of quarto-cli #14739 / bd-kwgtllvn).
+  window.document.addEventListener("DOMContentLoaded", () => {
+    if (!window.document.querySelector(".quarto-color-scheme-toggle")) {
+      const toggle = window.document.createElement("button");
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.className = "top-right quarto-color-scheme-toggle";
+      toggle.setAttribute("aria-label", toggleLabel);
+      toggle.setAttribute(
+        "onclick",
+        "window.quartoToggleColorScheme(); return false;"
+      );
+      const icon = window.document.createElement("i");
+      icon.className = "bi";
+      toggle.appendChild(icon);
+
+      // Put the toggle in a landmark of its own, so that landmark
+      // navigation can reach it.
+      //
+      // The container is always a fresh direct child of body: the
+      // toggle is positioned against the page, and any ancestor that
+      // establishes a containing block (a positioned element or grid,
+      // or a transform/filter/will-change/contain) would silently
+      // capture it.
+      //
+      // ARIA allows at most one banner per document (axe flags a
+      // duplicate even when labelled), so use a header only when the
+      // page has no banner yet, and a named region otherwise. A header
+      // is a banner wherever it sits unless it is inside sectioning
+      // content — so this can't just look at body's children (a custom
+      // layout wraps the title-block header in a plain div). An explicit
+      // role="banner" always counts.
+      const sectioning =
+        'article, aside, main, nav, section, [role="article"], ' +
+        '[role="complementary"], [role="main"], [role="navigation"], ' +
+        '[role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(
+        (el) => el.hasAttribute("role") || el.closest(sectioning) === null
+      );
+      const container = window.document.createElement(
+        hasBanner ? "div" : "header"
+      );
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", toggleLabel);
+      }
+      container.className = "quarto-color-scheme-toggle-container";
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel());
+  });
+})();
+</script>
+<div id="quarto-search-results"></div>
+<header id="quarto-header" class="headroom fixed-top">
+<nav class="navbar navbar-expand-sm" aria-label="Site">
+  <div class="navbar-container container-fluid">
+    <div class="navbar-brand-container mx-auto"><a class="navbar-brand" href="../"><span class="navbar-title">Notes on Programming</span></a></div>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" id="navbarCollapse">
+      <div class="me-auto"></div>
+      <ul class="navbar-nav ms-auto">
+    <li class="nav-item"><a href="../archive/index.html" class="nav-link"><span class="menu-text">Archive</span></a></li>
+    <li class="nav-item"><a href="https://kevinushey.github.io" class="nav-link"><span class="menu-text">About Me</span></a></li>
+    <li class="nav-item"><a href="../index.xml" class="nav-link"><i class="bi bi-rss"></i></a></li>
+      </ul>
+      <div class="quarto-navbar-tools">
+        <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+      </div>
+    </div>
+    <div id="quarto-search" class="" title="Search"></div>
+  </div>
+</nav>
+</header>
+
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">The bitter pill</h1>
+<div class="quarto-categories">
+<div class="quarto-category">r</div>
+<div class="quarto-category">ai</div>
+<div class="quarto-category">open source</div>
+</div>
+</div>
+<div class="quarto-title-meta">
+<div>
+<div class="quarto-title-meta-heading">Published</div>
+<div class="quarto-title-meta-contents">
+<p class="date">December 31, 2026</p>
+</div>
+</div>
+</div>
+
+</header>
+
+
+<p>I, and I think most other software engineers, have had to swallow a rather bitter pill this year: <strong>AI is now better at producing software than we are</strong>. Maybe not always. Maybe not without some proper human guidance. But we’re exceptionally close to the reality that, if you can imagine doing something with software, then you can just do it. Maybe it’ll feel like a mashed-together derivative clone of stuff that already exists. But it’ll exist, and it’ll work, and it’ll take minutes instead of days or months or years.</p>
+<p>To wit, here’s a brief catalog of software I’ve “built” using AI in the past months. I did not type a single line of code for these.</p>
+<ul>
+<li><a href="https://github.com/kevinushey/quell">Quell</a>, an Android app for comparing vibration spectra from accelerometer recordings, built to evaluate tuned mass dampers. (I built this in my insane quest to make my car quieter.)</li>
+<li>A screen saver, built to display an animated space background.</li>
+<li>A software tool that listens to a song, and then prepares sheet music from the included instruments therein.</li>
+<li>A software tool that reads and translates the runic language of <a href="https://store.steampowered.com/app/3285880/MONOMOON/">MONOMOON</a>, and overlays a translation of those runes on the screen as you play. (I only did this after deciphering the alphabet once – I didn’t want to cheat myself of the experience of discovering the alphabet, but I didn’t want to do it multiple times.)</li>
+</ul>
+<p>If you can think it, you can build it. And so, I’m wondering what it means, and will mean, to be a software engineer in 2027, the year where anyone can build software. The primary input is now what we <em>want</em> software to do, rather than <em>how</em> we build that software.<span id="fnref1"><sup><a href="#fn1" class="footnote-ref" role="doc-noteref">1</a></sup></span></p>
+<section id="what-do-we-want-software-to-do" class="section level2">
+<h2 class="anchored" data-anchor-id="what-do-we-want-software-to-do">What do we want software to do?</h2>
+<p>What does it mean to produce useful software for others, in an era where anyone can create software for themselves? Even in the age of AI, I think the following remains true:</p>
+<ul>
+<li>The most important thing in software is figuring out what to build, and who you are building for.</li>
+<li>Creating software is substantially easier than maintaining software.</li>
+<li>The most useful software is built by domain experts.</li>
+</ul>
+<p>A successful software project aims at an ever-moving target: as we learn, and adapt, and build, the things we need also change; and so, software is never done. This part of the problem has not yet been solved by AI: humans still need to decide what is worth doing, and how humans want to do it. As an engineer on the RStudio IDE team, I can’t tell AI to “finish building RStudio”. AI doesn’t know what RStudio should do, or what its users want to do, or what users expect it to be able to do. That still requires us to ask ourselves, and our users, how they want to use our tools to accomplish their goals.</p>
+<p>I write this as I reflect on <a href="https://www.highcaffeinecontent.com/blog/20261224-End-Of-An-Era">End Of An Era</a>, which states rather plainly and openly:</p>
+<blockquote>
+<p>Traditional IDEs, where you type code and compile programs, are over.</p>
+</blockquote>
+<p>Despite the overlap, RStudio is not a traditional IDE – it’s a tool for interactive data analysis with R. But it’s clear that we’ll need to ask ourselves how RStudio can continue to be a useful tool, both for learning and for data analysis, in the age of AI.</p>
+<p>I don’t have the answers. But the reason why we build RStudio hasn’t changed: we want to empower researchers and practitioners to use their expertise and data to solve research questions that matter, and we will continue to do our best to make RStudio the best place for this to happen.</p>
+</section>
+<div id="quarto-appendix" class="default">
+<section id="footnotes" class="footnotes section" role="doc-endnotes">
+<h2 class="anchored quarto-appendix-heading" data-anchor-id="footnotes">Footnotes</h2>
+<ol type="1">
+<li><div id="fn1">
+<p>This isn’t always true – there are still scenarios where we have to redirect our agents, because they start optimizing for the wrong problem, or building the wrong abstractions – but it seems this is becoming more and more rare over time.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p>
+</div>
+</li>
+</ol>
+</section>
+</div>
+
+</main>
+</div>
+<!-- quarto-anchor-sections -->
+<script>
+window.document.addEventListener("DOMContentLoaded", function (event) {
+const anchorJS = new window.AnchorJS();
+anchorJS.options = {
+placement: 'right',
+icon: '\ue9cb'
+};
+anchorJS.add('.anchored');
+});
+</script>
+<footer class="footer">
+  <div class="container-fluid">
+    <div class="nav-footer">
+    <div class="nav-footer-left"></div>
+    <div class="nav-footer-center">© Kevin Ushey. All rights reserved.</div>
+    <div class="nav-footer-right"></div>
+    </div>
+  </div>
+</footer>
+</body>
+</html>

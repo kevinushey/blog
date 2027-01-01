@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "quarto": "2.0.55",
+  "quarto": "2.0.56",
   "pagefind": "1.5.2",
   "title": "Notes on Programming",
   "languages": [
     "en"
   ],
   "bundle": "pagefind/",
-  "pages": 17
+  "pages": 18
 }
