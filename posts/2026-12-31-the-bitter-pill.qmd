@@ -1,0 +1,37 @@
+---
+title: "The bitter pill"
+date: 2026-12-31
+categories: [r, ai, open source]
+---
+
+I, and I think most other software engineers, have had to swallow a rather bitter pill this year: **AI is now better at producing software than we are**. Maybe not always. Maybe not without some proper human guidance. But we're exceptionally close to the reality that, if you can imagine doing something with software, then you can just do it. Maybe it'll feel like a mashed-together derivative clone of stuff that already exists. But it'll exist, and it'll work, and it'll take minutes instead of days or months or years.
+
+To wit, here's a brief catalog of software I've "built" using AI in the past months. I did not type a single line of code for these.
+
+- [Quell](https://github.com/kevinushey/quell), an Android app for comparing vibration spectra from accelerometer recordings, built to evaluate tuned mass dampers. (I built this in my insane quest to make my car quieter.)
+- A screen saver, built to display an animated space background.
+- A software tool that listens to a song, and then prepares sheet music from the included instruments therein.
+- A software tool that reads and translates the runic language of [MONOMOON](https://store.steampowered.com/app/3285880/MONOMOON/), and overlays a translation of those runes on the screen as you play. (I only did this after deciphering the alphabet once -- I didn't want to cheat myself of the experience of discovering the alphabet, but I didn't want to do it multiple times.)
+
+If you can think it, you can build it. And so, I'm wondering what it means, and will mean, to be a software engineer in 2027, the year where anyone can build software. The primary input is now what we *want* software to do, rather than *how* we build that software.[^1]
+
+[^1]: This isn't always true -- there are still scenarios where we have to redirect our agents, because they start optimizing for the wrong problem, or building the wrong abstractions -- but it seems this is becoming more and more rare over time.
+
+
+## What do we want software to do?
+
+What does it mean to produce useful software for others, in an era where anyone can create software for themselves? Even in the age of AI, I think the following remains true:
+
+- The most important thing in software is figuring out what to build, and who you are building for.
+- Creating software is substantially easier than maintaining software.
+- The most useful software is built by domain experts.
+
+A successful software project aims at an ever-moving target: as we learn, and adapt, and build, the things we need also change; and so, software is never done. This part of the problem has not yet been solved by AI: humans still need to decide what is worth doing, and how humans want to do it. As an engineer on the RStudio IDE team, I can't tell AI to "finish building RStudio". AI doesn't know what RStudio should do, or what its users want to do, or what users expect it to be able to do. That still requires us to ask ourselves, and our users, how they want to use our tools to accomplish their goals.
+
+I write this as I reflect on [End Of An Era](https://www.highcaffeinecontent.com/blog/20261224-End-Of-An-Era), which states rather plainly and openly:
+
+> Traditional IDEs, where you type code and compile programs, are over.
+
+Despite the overlap, RStudio is not a traditional IDE -- it's a tool for interactive data analysis with R. But it's clear that we'll need to ask ourselves how RStudio can continue to be a useful tool, both for learning and for data analysis, in the age of AI.
+
+I don't have the answers. But the reason why we build RStudio hasn't changed: we want to empower researchers and practitioners to use their expertise and data to solve research questions that matter, and we will continue to do our best to make RStudio the best place for this to happen.
